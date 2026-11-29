@@ -176,6 +176,59 @@ def card(e: dict) -> list[tuple[str, str]]:
     return lines
 
 
+def segment_verdicts(seg_stats: dict, variant: str, alpha: float = 0.05) -> dict:
+    """Each segment's verdict on `variant` against control, judged at alpha / k so that cutting the result into k
+    segments does not manufacture findings. -> {segment: Verdict or None (a segment missing an arm)}"""
+    k = max(1, len(seg_stats))
+    return {seg: confidence_sequence(g[CONTROL], g[variant], alpha / k) if CONTROL in g and variant in g else None
+            for seg, g in sorted(seg_stats.items())}
+
+
+def keep_control_requests(api, env_key: str, exp: dict, trait: str, value: str) -> list:
+    """The Flagsmith writes that keep one segment on control after the experiment ships: a segment (trait = value), a
+    segment override on the experiment's feature, and its variant weights set to zero, because an override on a
+    multivariate feature copies the default's weights when it is created and would still pick a variant by chance."""
+    env = api.get(f"/environments/{env_key}/")
+    pid, envid, fid = env["project"], env["id"], exp["feature"]["id"]
+    default = next(st for st in api.get(f"/features/featurestates/?environment={envid}&feature={fid}")["results"]
+                   if not st.get("feature_segment") and not st.get("identity"))
+    name = f"marshal_{trait}_{value}"
+    segment = {"name": name, "project": pid, "rules": [{"type": "ALL", "conditions": [], "rules": [
+        {"type": "ANY", "rules": [], "conditions": [{"property": trait, "operator": "EQUAL", "value": value}]}]}]}
+    # The default's value is control's (the admin API returns it typed, the list endpoint sometimes plain). Enabled,
+    # because during the experiment Flagsmith served the flag on, through its own override, to control users too.
+    raw = default["feature_state_value"]
+    control = raw.get("string_value", raw.get("integer_value", raw.get("boolean_value"))) if isinstance(raw, dict) else raw
+    value_body = raw if isinstance(raw, dict) else {"type": "unicode", "string_value": str(raw)}
+    body = {"feature": fid, "environment": envid, "enabled": True, "feature_state_value": value_body}
+    return [("segment", name, f"/projects/{pid}/segments/", segment),
+            ("feature segment", None, "/features/feature-segments/", {"feature": fid, "environment": envid}),
+            ("override", None, "/features/featurestates/", body),
+            ("zero weights", None, None, body)], control
+
+
+def apply_keep_control(api, steps):
+    """Send keep_control_requests' writes in order, reusing a segment of the same name if one exists."""
+    (_, name, seg_path, seg_body), (_, _, fsg_path, fsg_body), (_, _, st_path, st_body), (_, _, _, zero) = steps
+    seg = next((x for x in api.get(seg_path + "?page_size=999")["results"] if x["name"] == name), None) \
+        or api.post(seg_path, seg_body)
+    fsg = api.post(fsg_path, {**fsg_body, "segment": seg["id"]})
+    st = api.post(st_path, {**st_body, "feature_segment": fsg["id"]})
+    # environment, feature and feature_segment are required on the PATCH too (without them the API answers 500)
+    api.patch(f"/features/featurestates/{st['id']}/", {**zero, "feature_segment": fsg["id"],
+              "multivariate_feature_state_values": [{"multivariate_feature_option": m["multivariate_feature_option"],
+                                                     "percentage_allocation": 0}
+                                                    for m in st.get("multivariate_feature_state_values") or []]})
+
+
+def served_value(api, env_key: str, feature: str, identifier: str, traits: dict):
+    """What Flagsmith's SDK API serves a brand-new identity with these traits (it creates the identity)."""
+    r = api.call("POST", "/identities/", {"identifier": identifier, "traits": [
+        {"trait_key": k, "trait_value": v} for k, v in traits.items()]},
+        headers={"X-Environment-Key": env_key, "Content-Type": "application/json"})
+    return next(f["feature_state_value"] for f in r["flags"] if f["feature"]["name"] == feature)
+
+
 def print_lines(title: str, lines):
     print(title)
     for level, text in lines:
@@ -200,6 +253,33 @@ def doctor(args):
     sys.exit(1 if any(level == "fail" for level, _ in e["wiring"]) else 0)
 
 
+def segment_plan(e: dict, variant: str, args) -> list[str]:
+    """With --by TRAIT: the segments to keep on control (the shipped variant is credibly worse there), printed with
+    every segment's verdict, plus any a person names with --keep-control."""
+    keep = list(args.keep_control or [])
+    if keep and not args.by:
+        sys.exit("--keep-control needs --by TRAIT")
+    if not args.by:
+        return keep
+    import psycopg
+
+    s, exp = e["s"], e["exp"]
+    start = ts(exp["started_at"])
+    with psycopg.connect(s["MARSHAL_WAREHOUSE_DSN"]) as conn:
+        seg = read_stats(conn, e["env_key"], exp["feature"]["name"], start, datetime.now(start.tzinfo), [e["steer"]],
+                         s.get("MARSHAL_EVENTS_TABLE", FLAGSMITH_DATABASE_TABLE), "first", args.by)[1][e["steer"].id]
+    verdicts = segment_verdicts(seg, variant)
+    print(f"{variant} by {args.by} (each segment judged at alpha / {len(verdicts)}):")
+    for value, x in verdicts.items():
+        if not value:
+            continue  # identities without the trait follow the overall decision
+        if x and x.state == "loser" and value not in keep:
+            keep.append(value)
+        print(f"  {value}: " + (f"lift {x.lift:+.1%} [{x.low:+.1%}, {x.high:+.1%}], {x.state}" if x else "no data")
+              + (" -> keeps control" if value in keep else ""))
+    return keep
+
+
 def ship(args):
     """Complete the experiment in Flagsmith with a rollout decision: Flagsmith then serves that variant (or control) to
     everyone from the environment default and removes the experiment's rollout override."""
@@ -220,17 +300,36 @@ def ship(args):
     body = ({"rollout_decision": "control"} if variant == CONTROL else
             {"rollout_decision": "variant", "rollout_variant": keys[variant]})
     path = f"/environments/{e['env_key']}/experiments/{e['exp_id']}/complete/"
+    keep = segment_plan(e, variant, args) if variant != CONTROL else []
     print(f"ship {variant}: {why}")
     print(f"POST {path} {json.dumps(body)}")
-    print(f"  Flagsmith completes \"{exp['name']}\" and serves {variant} to everyone on {exp['feature']['name']}")
+    print(f"  Flagsmith completes \"{exp['name']}\" and serves {variant} to everyone on {exp['feature']['name']}"
+          + (f", except {args.by} = {', '.join(keep)} (kept on control)" if keep else ""))
+    steps = {value: keep_control_requests(e["api"], e["env_key"], exp, args.by, value) for value in keep}
+    for value, (requests, _) in steps.items():
+        for what, _, path_, body_ in requests:
+            print(f"  {args.by} = {value}: {what}" + (f" POST {path_} {json.dumps(body_)}" if path_ else
+                                                       " PATCH the override: every variant weight 0"))
     if not args.yes:
         return print("dry run: nothing sent. Run again with --yes to ship it.")
     e["api"].post(path, body)
+    for value, (requests, _) in steps.items():
+        apply_keep_control(e["api"], requests)
+    if keep:  # ask Flagsmith what a brand-new identity in each kept segment, and one outside them, is now served
+        feature, stamp = exp["feature"]["name"], datetime.now().strftime("%H%M%S")
+        for value, (_, control_value) in steps.items():
+            got = served_value(e["api"], e["env_key"], feature, f"marshal-check-{value}-{stamp}", {args.by: value})
+            print(f"checked: a new identity with {args.by} = {value} is served {got!r}"
+                  + (" (control) ok" if got == control_value else f", NOT control {control_value!r}"))
+        got = served_value(e["api"], e["env_key"], feature, f"marshal-check-other-{stamp}", {})
+        print(f"checked: a new identity outside those segments is served {got!r}")
+    why += f"; {args.by} = {', '.join(keep)} kept on control" if keep else ""
     record = {"at": datetime.now().isoformat(timespec="seconds"), "decision": f"shipped {variant}", "why": why}
     Path(".marshal").mkdir(exist_ok=True)
     with open(".marshal/decisions.jsonl", "a") as f:
         f.write(json.dumps(record) + chr(10))
-    print(f"shipped: experiment completed, {variant} now served to everyone")
+    print(f"shipped: experiment completed, {variant} now served to everyone"
+          + (f" except {args.by} = {', '.join(keep)}" if keep else ""))
     url = args.notify or e["s"].get("MARSHAL_NOTIFY_URL")
     if url:
         notify(url, f"Marshal, experiment \"{exp['name']}\": shipped {variant} ({why})")

@@ -107,7 +107,8 @@ class Ship(unittest.TestCase):
         return {"gate": (label, variant, ["because"]), "exp": exp, "api": api, "env_key": "env", "exp_id": "7", "s": {}}
 
     def ship(self, e, **kw):
-        args = mock.Mock(**{"env": None, "yes": False, "variant": None, "notify": None, **kw})
+        args = mock.Mock(**{"env": None, "yes": False, "variant": None, "notify": None, "by": None,
+                            "keep_control": None, **kw})
         with mock.patch.object(gate, "evidence", lambda env: e), mock.patch("builtins.print"):
             gate.ship(args)
         return e["api"].post.call_args_list
@@ -126,6 +127,59 @@ class Ship(unittest.TestCase):
     def test_refuses_without_a_decision(self):
         with self.assertRaises(SystemExit):
             self.ship(self.evidence("HOLD", None), yes=True)
+
+
+    def test_keep_control_needs_a_trait(self):
+        with self.assertRaises(SystemExit):
+            self.ship(self.evidence("SHIP", "treatment"), keep_control=["android"])
+
+    def test_a_kept_segment_gets_an_override_with_zero_weights(self):
+        api = mock.MagicMock()
+        api.get.side_effect = lambda path: {
+            "/environments/env/": {"project": 3, "id": 11},
+            "/features/featurestates/?environment=11&feature=5": {"results": [
+                {"id": 1, "feature_segment": None, "identity": None, "enabled": False,
+                 "feature_state_value": {"type": "unicode", "string_value": "Buy now"}},
+                {"id": 2, "feature_segment": 18, "identity": None, "enabled": True, "feature_state_value": "x"}]},
+            "/projects/3/segments/?page_size=999": {"results": []}}[path]
+        api.post.side_effect = lambda path, body: {"/projects/3/segments/": {"id": 21},
+                                                   "/features/feature-segments/": {"id": 31},
+                                                   "/features/featurestates/": {"id": 41, "multivariate_feature_state_values": [
+                                                       {"multivariate_feature_option": 9, "percentage_allocation": 100}]}}[path]
+        steps, control = gate.keep_control_requests(api, "env", {"feature": {"id": 5}}, "device", "android")
+        gate.apply_keep_control(api, steps)
+        self.assertEqual(control, "Buy now")
+        seg = api.post.call_args_list[0][0][1]
+        self.assertEqual(seg["rules"][0]["rules"][0]["conditions"], [{"property": "device", "operator": "EQUAL",
+                                                                      "value": "android"}])
+        self.assertEqual(api.post.call_args_list[1][0][1], {"feature": 5, "environment": 11, "segment": 21})
+        path, body = api.patch.call_args[0]
+        self.assertEqual(path, "/features/featurestates/41/")
+        self.assertEqual((body["environment"], body["feature"], body["feature_segment"]), (11, 5, 31))
+        self.assertEqual(body["feature_state_value"], {"type": "unicode", "string_value": "Buy now"})
+        self.assertTrue(body["enabled"])  # control users saw the flag on during the experiment
+        self.assertEqual(body["multivariate_feature_state_values"],
+                         [{"multivariate_feature_option": 9, "percentage_allocation": 0}])
+
+
+def conversions(n, rate):
+    k = round(n * rate)
+    return VariantStats(n, k, k)  # occurrence metric: each conversion counts once, so sum of squares = sum
+
+
+class Segments(unittest.TestCase):
+    def test_each_segment_is_judged_at_alpha_over_k(self):
+        seg = {"android": {"control": conversions(6000, 0.05), "treatment": conversions(6000, 0.025)},
+               "desktop": {"control": conversions(6000, 0.04), "treatment": conversions(6000, 0.07)},
+               "ios": {"control": conversions(300, 0.04), "treatment": conversions(300, 0.03)},
+               "tv": {"control": conversions(500, 0.04)}}
+        v = gate.segment_verdicts(seg, "treatment")
+        self.assertEqual((v["android"].state, v["desktop"].state, v["ios"].state, v["tv"]),
+                         ("loser", "winner", "undecided", None))
+        # the same android numbers in one segment of 40 need more evidence: alpha / 40 widens the interval
+        many = {**{f"s{i}": seg["ios"] for i in range(39)}, "android": seg["android"]}
+        wide = gate.segment_verdicts(many, "treatment")["android"]
+        self.assertLess(wide.low, v["android"].low)
 
 
 if __name__ == "__main__":

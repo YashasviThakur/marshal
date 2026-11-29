@@ -309,6 +309,8 @@ def main():
     sp.add_argument("--env", default="sandbox/.env")
     sp.add_argument("--out", default="docs/replay.json")
     sp.add_argument("--traits", nargs="+", default=["device"])
+    sp.add_argument("--frame", action="store_true",
+                    help="also append this moment to the file's time-lapse, which the replay page can play back")
     rn = sub.add_parser("run", help="measure, decide and (in act mode) move traffic toward the better variant")
     rn.add_argument("--env", default="sandbox/.env")
     rn.add_argument("--mode", choices=["observe", "act"], default="observe")
@@ -334,6 +336,10 @@ def main():
             g.add_argument("--yes", action="store_true", help="send it; without this only the request is printed")
             g.add_argument("--variant", help="ship this variant (or control) whatever the gate says: a person's call")
             g.add_argument("--notify", help="URL to POST a message to when it ships; or set MARSHAL_NOTIFY_URL")
+            g.add_argument("--by", metavar="TRAIT", help="judge each segment of this trait (e.g. device) and keep "
+                           "control, through a Flagsmith segment override, where the winner is credibly worse")
+            g.add_argument("--keep-control", nargs="+", metavar="VALUE", help="also keep these values of --by on control: "
+                           "a person's call")
     bn = sub.add_parser("bench", help="simulated experiments: Marshal vs a fixed 50/50 split (no Flagsmith needed)")
     bn.add_argument("--runs", type=int, default=300)
     bn.add_argument("--rounds", type=int, default=8)

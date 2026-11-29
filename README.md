@@ -11,7 +11,7 @@ better variant through Flagsmith's own `PATCH .../experiments/{id}/rollout/` end
 your CI one verdict and ships the winner through Flagsmith once a person says yes. Nothing in Flagsmith is patched or
 forked.
 
-**[▶ Demo video (3:10)](https://youtu.be/NtILvZ8aQXw)** · **[Live replay of the dashboard](https://yashasvithakur.github.io/marshal/)** (nothing to install) · [For judges](#for-judges-track-03-build-on-open-source-flagsmith) · [Method](docs/METHOD.md) · MIT licence · Built for Toggle Wars, Track 03
+**[▶ Demo video (3:10)](https://youtu.be/NtILvZ8aQXw)** · **[Live replay of the dashboard](https://yashasvithakur.github.io/marshal/)** (nothing to install: press ▶ to watch the run) · [For judges](#for-judges-track-03-build-on-open-source-flagsmith) · [Method](docs/METHOD.md) · MIT licence · Built for Toggle Wars, Track 03
 
 ![The Marshal dashboard on the recorded run](docs/dashboard.png)
 
@@ -24,7 +24,7 @@ is SHIP.*
 Python 3.12, standard library only:
 
 ```
-python -m marshal_ab serve --replay docs/replay.json    # the dashboard on a recorded real run, http://localhost:8765
+python -m marshal_ab serve --replay docs/replay.json    # the dashboard on a recorded real run, http://localhost:8765 (▶ plays it round by round)
 python -m marshal_ab bench --runs 100                    # simulated experiments: Marshal vs a fixed split read two ways (about a minute)
 ```
 
@@ -84,7 +84,8 @@ It runs `marshal gate` and writes the verdict to the job summary: **SHIP 0**, **
 **INSUFFICIENT DATA 30**.
 
 **5. Ship the winner:** `python -m marshal_ab ship` prints the exact request (a dry run); `ship --yes` completes the
-experiment through Flagsmith, which then serves the winner to everyone.
+experiment through Flagsmith, which then serves the winner to everyone. `ship --by device` first judges every device
+segment, and keeps control, through a Flagsmith segment override, wherever the winner is credibly worse.
 
 If the numbers look wrong at any point, `python -m marshal_ab doctor` checks the wiring mistakes listed
 [below](#what-it-does).
@@ -129,7 +130,7 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 |---|---|
 | Use of Flagsmith | Flagsmith is the whole substrate: its events, its experiment and metric objects, its results (matched to **all 10 numbers** of its scorecard, largest difference 0.0), and its rollout endpoint as the actuator. |
 | Impact | A fixed split wastes users on the worse arm and makes you wait. In the benchmark Marshal earns +3% conversions at a true +20% lift, +9% at +50%, and +5% when the treatment is a bad release (-20%), while calling a no-effect experiment a winner or loser in 1.2% of runs. "Ship when Flagsmith's 95% interval clears zero", read after each of 8 rounds, does that in about 20% (the winner and loser rates added, so slightly less if a run is both). |
-| Creativity | Of the entries I read, Marshal is the only one that moves traffic inside a running experiment as the evidence comes in. The others that read experiments judge whether to believe the result, then ship the winner or nothing; some of them also use sequential tests (Second Opinion, Petri) or check segments (Second Opinion). Flagsmith's own blog credits competitors with "automated rollout features for gradually shifting traffic toward a winning variant". |
+| Creativity | Of the entries I read, Marshal is the only one that moves traffic inside a running experiment as the evidence comes in, and that ships the winner only where it wins (`ship --by device`: a Flagsmith segment override keeps control in any segment where the winner is credibly worse). The others that read experiments judge whether to believe the result, then ship the winner or nothing; some of them also use sequential tests (Second Opinion, Petri) or check segments (Second Opinion). Flagsmith's own blog credits competitors with "automated rollout features for gradually shifting traffic toward a winning variant". |
 | Demo video | [youtu.be/NtILvZ8aQXw](https://youtu.be/NtILvZ8aQXw) (3:10). Script: [DEMO.md](DEMO.md). |
 
 **Check it yourself**
@@ -142,6 +143,7 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 | The whole `run --mode act` path (one PATCH, holds, protect, alerts) | `python -m unittest tests.test_run -v` |
 | The gate's verdict order, every wiring check, the ship request | `python -m unittest tests.test_gate -v` |
 | It really moves a running experiment | `python sandbox/day0_check.py` |
+| Ships only where it wins: a credibly worse segment keeps control, checked through Flagsmith's SDK API | `python -m marshal_ab ship --by device` (dry run; after `sh sandbox/demo.sh 8 2500`) |
 
 **Upstream:** while building this I found that Flagsmith's docs say a running experiment's variations are locked, yet its rollout endpoint changes the split while running. I filed [Flagsmith/flagsmith#9164](https://github.com/Flagsmith/flagsmith/issues/9164), and the sample-ratio gap I hit is already tracked as #9128.
 
@@ -164,7 +166,7 @@ deferred, and its Release Pipelines have no metric-based triggers. Marshal suppl
 | **sample ratio** | Marshal also holds, and says why, when users stop arriving in the split being served (sample-ratio mismatch, p < 0.001 on identities first seen since the last move): steering on data from broken assignment would be worse than not steering. |
 | **gate** | `python -m marshal_ab gate` prints one verdict and exits with it, for CI: **SHIP 0** (a variant is called a winner by the always-valid interval, no guardrail credibly worse, sample ratio fine, wiring sound), **HOLD 10** (not called yet; with how many more identities would call it if the rates hold, and how many hours that is at today's traffic), **DON'T SHIP 20** (broken wiring, sample-ratio mismatch, a guardrail breach, or every variant credibly worse: keep control), **INSUFFICIENT DATA 30** (below Flagsmith's floors), 2 on errors. It also shows each variant's expected loss: what shipping it costs on average if it is not the best. The GitHub Action ([action.yml](action.yml)) runs it and writes the verdict to the job summary (see [step 4](#use-it-on-your-own-flagsmith)). The dashboard shows the same verdict. |
 | **doctor** | `python -m marshal_ab doctor` checks the wiring mistakes that leave a healthy-looking dashboard over meaningless numbers: a served variant with no exposures (flag read in one place, rendered from another), exposures recorded with a value that is no variant (a variant created without a key, a flag made multivariate late), no events for a metric, events whose names differ only by case or spacing (`Purchase ` vs `purchase`, which the metric silently drops), metric events from identities never exposed (an identifier that changes between the flag read and `track_event`), conversions before the first exposure, identities on two variants without a reallocation, and exposures that stopped. Exit 1 on a failure. |
-| **ship** | `python -m marshal_ab ship` completes the experiment through Flagsmith's own `POST .../complete/` with a rollout decision: the gate's winner, or control when every variant is credibly worse. Flagsmith then serves that variant to everyone and removes the experiment's rollout override. It is a dry run that prints the exact request until you add `--yes`; with any other verdict it refuses unless a person names the variant (`--variant`). Checked live: after `ship --yes`, 40 of 40 fresh identities were served the winner. |
+| **ship** | `python -m marshal_ab ship` completes the experiment through Flagsmith's own `POST .../complete/` with a rollout decision: the gate's winner, or control when every variant is credibly worse. Flagsmith then serves that variant to everyone and removes the experiment's rollout override. It is a dry run that prints the exact request until you add `--yes`; with any other verdict it refuses unless a person names the variant (`--variant`). Checked live: after `ship --yes`, 40 of 40 fresh identities were served the winner. **Ship only where it wins:** `--by TRAIT` judges each segment of that trait at alpha / k, and every segment where the winner is credibly worse than control keeps control: Marshal creates a segment (`marshal_<trait>_<value>`), a segment override on the experiment's feature with the control value, and zeroes the override's variant weights (an override on a multivariate feature copies the default's weights, so it would otherwise still pick a variant by chance). `--keep-control VALUE` adds a person's call. After `--yes` it asks Flagsmith's SDK API what a brand-new identity in each kept segment, and one outside them, is served, and prints it. |
 | **alert** | `--notify URL` (or `MARSHAL_NOTIFY_URL`) posts one message when a variant becomes a winner or loser, when traffic is held (guardrail or sample ratio), and when no new identities arrive (is exposure tracking still on?). Each news item is sent once, not every cycle. `--health` also shows a hold inside Flagsmith itself: the feature turns Unhealthy (Feature Health, with Marshal's reason) and Healthy again when the hold clears. It creates a "Webhook" health provider in the project on first use, so it is off unless you ask. |
 | **segments** | `python -m marshal_ab segments device` takes the result apart by any trait the SDK sent. Each segment is judged with the confidence sequence at alpha / k, so slicing does not manufacture winners. |
 | **dashboard** | `python -m marshal_ab serve` opens a read-only page on :8765: traffic share over time, the evidence for each variant, any trait taken apart, guardrails, and the decision log. Refreshes every 10 seconds, standard library only. |
@@ -206,18 +208,25 @@ Other Track 3 entries I read (from their READMEs; I did not run their code). The
   called a winner by the always-valid interval [+0.5%, +53.0%], about **41 more purchases** than a fixed 50/50 split
   (an estimate); sample ratio p = 0.854, ok. By device: desktop +58.9%, ios +7.2%, android -35.1%. `marshal gate` said
   SHIP and `marshal ship --yes` completed the experiment in Flagsmith with the treatment rolled out to everyone.
-* Demo run (`sh sandbox/demo.sh 8 2500`: eight rounds, 20,000 identities, Marshal reallocating after each; recorded on
-  2026-11-28 in [docs/replay.json](docs/replay.json)): the treatment's share went 50 -> 60 -> 70 -> 80 -> 82% and held,
-  because the floor and the holdback cap it (control keeps 0.2/2 + 0.8 x 10% = 18%). Chance the treatment is best was 1.0
-  from round 2. The measured lift was **+46.0%**, and the always-valid interval called it a winner: [+15.9%, +83.9%] (a
-  fixed 95% interval gives the narrower [+24.2%, +67.7%], which is only safe to read once). About **84 more conversions**
-  than a fixed 50/50 split would have earned at the rates measured (an estimate). The sample-ratio check against the
-  split being served read p = 0.36, ok. The size of the lift varies between runs (+24% in the video run, +48% to +51%
-  in earlier runs on the first interval); read the interval, not the point estimate.
-* Segments, same run (`marshal segments device`, Bonferroni-corrected): desktop +87%, called a winner ([+32%, +165%]);
-  android -38.5%, [-65%, +8%], undecided; ios +100%, undecided. The simulator plants a treatment that loses on android
-  and wins elsewhere. The overall number hides the android loss and Marshal shows it, though 20,000 identities are not yet
-  enough to call it.
+* Replay run (`REPLAY=1 sh sandbox/demo.sh 8 2500`, 2026-11-29, recorded round by round in
+  [docs/replay.json](docs/replay.json), which the [live replay](https://yashasvithakur.github.io/marshal/) plays back):
+  the treatment's share went 50 -> 60 -> 70 -> 80 -> 81 -> 82% and held, because the floor and the holdback cap it
+  (control keeps 0.2/2 + 0.8 x 10% = 18%). After round 8 the lift was **+28.7%**, called a winner by the always-valid
+  interval [+3.1%, +60.6%], about **60 more conversions** than a fixed 50/50 split (an estimate). The verdict first
+  read SHIP after round 5, and HOLD again after round 7, when the interval touched zero ([-1.4%, +57.4%]): each round
+  recomputes the interval from all the data, so a verdict near the line can come and go, and the gate only says SHIP
+  while it holds.
+* Segments, same run (`marshal segments device`, each judged at alpha / 3): android **-52.7%** [-72.0%, -20.2%],
+  called a **loser**; desktop +85.2% [+30.6%, +162.7%], winner; ios +54.5%, undecided. The simulator plants a treatment
+  that loses on android and wins elsewhere. **`marshal ship --by device --yes`** then completed the experiment with the
+  treatment and kept android on control through a Flagsmith segment override; asked through Flagsmith's SDK API
+  afterwards, 20 of 20 brand-new android identities were served control, and 60 of 60 others (desktop, ios, no trait)
+  the treatment.
+* An earlier run (2026-11-28, before the interval moved to the log rate ratio): +46.0%, always-valid [+15.9%, +83.9%]
+  (a fixed 95% interval gives the narrower [+24.2%, +67.7%], which is only safe to read once), about 84 more
+  conversions; by device desktop +87% (winner), android -38.5% [-65%, +8%] (undecided at 20,000 identities). The size
+  of the lift varies between runs (+24% in the video run, +29% in the replay run, +46% to +51% earlier); read the
+  interval, not the point estimate.
 * The price of a bandit is power: see the benchmark below (27% of runs called at +20% in 20,000 identities). Use `observe`
   and a fixed split when you need a verdict; use `act` when serving users well matters more.
 * Guardrail demo (`sh sandbox/demo.sh 6 1500 guardrail`): the simulator's treatment wins on purchases but raises `checkout_error` from 1% to 4%. Marshal holds the split at 50/50 in every round, logging `hold: guardrail breached by checkout_error on treatment`, although the chance the treatment is best is 0.99 or higher.
@@ -299,10 +308,11 @@ python -m marshal_ab run --mode act --every 15   # act every 15 minutes (each wr
 python -m marshal_ab gate                        # SHIP 0 / HOLD 10 / DON'T SHIP 20 / INSUFFICIENT DATA 30, for CI
 python -m marshal_ab doctor                      # the wiring mistakes that make the numbers meaningless
 python -m marshal_ab ship                        # dry run; --yes completes the experiment with the winner
+python -m marshal_ab ship --by device           # the same, keeping control in any device segment where the winner is credibly worse
 python -m unittest discover tests
 ```
 
-`sh sandbox/demo.sh 8 2500` runs the whole demo (eight rounds of traffic, Marshal acting after each). `python -m marshal_ab snapshot` saves the dashboard state for `serve --replay` (and an `index.html` beside it, so the same page works on any static host). CI runs the SQL tests against a Postgres service, the `run` path against a stub Flagsmith, and the benchmark.
+`sh sandbox/demo.sh 8 2500` runs the whole demo (eight rounds of traffic, Marshal acting after each); with `REPLAY=1` it also records every round into `docs/replay.json`, which the replay page plays back (`snapshot --frame` adds one moment). `python -m marshal_ab snapshot` saves the dashboard state for `serve --replay` (and an `index.html` beside it, so the same page works on any static host). CI runs the SQL tests against a Postgres service, the `run` path against a stub Flagsmith, and the benchmark.
 
 ## Honest limits
 

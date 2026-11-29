@@ -29,9 +29,12 @@ svg{width:100%;height:auto;display:block}.axis{stroke:var(--line)}.zero{stroke:v
 .callout{background:color-mix(in srgb,var(--b) 14%,transparent);border-left:3px solid var(--b);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .err{color:var(--bad)}input{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:110px;margin-left:8px}
 .ok{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.player{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.player input[type=range]{flex:1;min-width:160px;width:auto;margin:0;padding:0;border:0;background:none;accent-color:var(--b)}
+button{font:inherit;font-weight:600;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
 </style></head><body><main>
 <header><div><h1 id="title">Marshal</h1><div class="sub" id="sub">loading…</div></div><span class="chip"><i></i><span id="chip">live</span></span></header>
 <p class="err" id="err"></p>
+<div class="card player" id="player" hidden><button id="play" type="button">&#9654; Replay the run</button><input type="range" id="round" min="0" value="0" aria-label="round of the recorded run"><span class="s" id="roundlabel"></span></div>
 <div class="kpis" id="kpis"></div>
 <div class="card" id="gatecard" hidden><h2>Ship decision <span class="s" style="text-transform:none;letter-spacing:0">(marshal gate: the same verdict CI gets as an exit code)</span></h2><div id="gate"></div></div>
 <div class="card"><h2>Where the traffic is going</h2><p class="hint">Each decision moves users toward the variant more likely to be best. A holdback keeps the comparison clean.</p>
@@ -75,10 +78,22 @@ async function state(){
   const trait=$('trait').value;
   try{const r=await fetch('/api/state?trait='+encodeURIComponent(trait));if((r.headers.get('content-type')||'').includes('json'))return await r.json()}catch(e){}
   const rec=await (await fetch('replay.json')).json();  // no Marshal behind this page (static hosting): show the recorded run
-  return{...(rec.states[trait]||Object.values(rec.states)[0]),replay:true,recorded_at:rec.recorded_at}}
+  return{...(rec.states[trait]||Object.values(rec.states)[0]),replay:true,recorded_at:rec.recorded_at,frames:rec.frames||[]}}
 async function load(){
   let d;try{d=await state()}catch(e){$('err').textContent='cannot reach Marshal';return}
   if(d.error){$('err').textContent=d.error;return}$('err').textContent='';
+  if(d.replay&&d.frames&&d.frames.length)player(d);
+  render(d)}
+function player(d){  // a recorded run with one frame per round: show the end, let people play it back
+  const f=d.frames,r=$('round'),end=f.length-1;
+  if(!player.on){player.on=1;$('player').hidden=false;r.max=end;
+   player.stop=()=>{clearInterval(player.t);player.t=0;$('play').innerHTML='&#9654; Replay the run'};
+   const show=i=>{r.value=i;$('roundlabel').textContent=`after round ${i+1} of ${f.length}`+(i===end?' (the end of the run)':'');render({...f[i],replay:true,recorded_at:d.recorded_at})};
+   r.oninput=()=>{player.stop();show(+r.value)};
+   $('play').onclick=()=>{if(player.t){player.stop();return}let i=0;show(0);$('play').innerHTML='&#10074;&#10074; Pause';player.t=setInterval(()=>{if(++i>end){player.stop();return}show(i)},1500)}}
+  else player.stop();  // a new trait: back to the end of the run, which every trait view has
+  r.value=end;$('roundlabel').textContent=`after round ${f.length} of ${f.length} (the end of the run)`}
+function render(d){
   const keys=Object.keys(d.served),best=[...d.arms].sort((a,b)=>(b.chance_best||0)-(a.chance_best||0))[0]||{},t=d.arms.find(a=>a.lift!=null)||{};
   $('title').textContent=d.experiment;$('sub').textContent=`steering metric: ${d.metric} · ${d.identities.toLocaleString()} users · updated ${new Date().toLocaleTimeString()}`;$('chip').textContent=d.replay?'recorded replay, not live':d.status;if(d.replay)$('sub').textContent=`steering metric: ${d.metric} · ${d.identities.toLocaleString()} users · recorded ${d.recorded_at}`;
   $('kpis').innerHTML=[
@@ -98,5 +113,5 @@ async function load(){
   $('log').innerHTML='<tr><th>time<th>served<th>decision</tr>'+d.history.slice(-7).reverse().map(p=>`<tr><td>${p.at.slice(11,16)}<td>${Object.entries(p.served).map(([k,v])=>k+' '+Math.round(v*100)+'%').join(' / ')}<td>${p.decision}</tr>`).join('');
   if(location.hash&&!load.scrolled){load.scrolled=1;const el=document.querySelector(location.hash);if(el)el.closest('.card').scrollIntoView()}  // deep links (#segs, #guards, #log) once the page has filled in
 }
-$('trait').onchange=load;load();setInterval(load,10000);
+$('trait').onchange=load;load();setInterval(()=>{if(!player.on)load()},10000);
 </script></body></html>

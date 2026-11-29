@@ -1,5 +1,5 @@
 {
- "recorded_at": "2026-11-28 20:27",
+ "recorded_at": "2026-11-29 18:11",
  "states": {
   "device": {
    "experiment": "Checkout button copy",
@@ -9,77 +9,114 @@
     "control": 0.18000000000000005,
     "treatment": 0.82
    },
+   "gate": {
+    "label": "SHIP",
+    "variant": "treatment",
+    "exit": 0,
+    "lines": [
+     [
+      "why",
+      "treatment is a winner: lift +28.7%, always-valid interval [+3.1%, +60.6%]"
+     ],
+     [
+      "info",
+      "treatment: lift +28.7%, always-valid interval [+3.1%, +60.6%], winner"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.000 conversion-rate points (chance it is best 100%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.240 conversion-rate points (chance it is best 0%)"
+     ],
+     [
+      "ok",
+      "sample ratio: p = 0.012 (identities first seen since the last reallocation (12:32:46 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
    "arms": [
     {
      "variant": "control",
-     "n": 5324,
-     "mean": 0.03888054094665665,
+     "n": 5245,
+     "mean": 0.043660629170638704,
      "lift": null,
      "low": null,
      "high": null,
      "verdict": null,
      "naive_low": null,
      "naive_high": null,
-     "chance_best": 0.0
+     "chance_best": 0.0002,
+     "loss": 0.012402006584010122
     },
     {
      "variant": "treatment",
-     "n": 14676,
-     "mean": 0.05675933496865631,
-     "lift": 0.45983912740640687,
-     "low": 0.1589085415415643,
-     "high": 0.838911528835484,
+     "n": 14755,
+     "mean": 0.056184344290071166,
+     "lift": 0.28684229607608414,
+     "low": 0.031347078076771284,
+     "high": 0.605631246910947,
      "verdict": "winner",
-     "naive_low": 0.24237832747140117,
-     "naive_high": 0.6772999273414124,
-     "chance_best": 1.0
+     "naive_low": 0.10295717881090052,
+     "naive_high": 0.4707274133412678,
+     "chance_best": 0.9998,
+     "loss": 4.449250948870831e-08
     }
    ],
    "guardrails": [],
-   "extra_conversions": 83.6012408468705,
+   "extra_conversions": 59.55026539290134,
    "identities": 20000,
    "trait": "device",
    "segments": [
     {
      "segment": "android",
      "variant": "treatment",
-     "n": 5091,
-     "mean": 0.023178157532901197,
-     "lift": -0.3852749523882727,
-     "low": -0.6505048620031901,
-     "high": 0.08123645532570967,
-     "verdict": "undecided",
-     "naive_low": -0.5649281498022135,
-     "naive_high": -0.20562175497433174
+     "n": 5167,
+     "mean": 0.022643700406425393,
+     "lift": -0.5271779700848793,
+     "low": -0.7196777411905184,
+     "high": -0.20248690588286045,
+     "verdict": "loser",
+     "naive_low": -0.6572359273607018,
+     "naive_high": -0.3971200128090569
     },
     {
      "segment": "desktop",
      "variant": "treatment",
-     "n": 7336,
-     "mean": 0.07878953107960741,
-     "lift": 0.869523522546825,
-     "low": 0.3174915666130891,
-     "high": 1.6528581206336548,
+     "n": 7368,
+     "mean": 0.07899022801302931,
+     "lift": 0.8521129778844503,
+     "low": 0.3056229515662503,
+     "high": 1.627345420615443,
      "verdict": "winner",
-     "naive_low": 0.5031153998663237,
-     "naive_high": 1.2359316452273261
+     "naive_low": 0.48940207478738174,
+     "naive_high": 1.214823880981519
     },
     {
      "segment": "ios",
      "variant": "treatment",
-     "n": 2249,
-     "mean": 0.0609159626500667,
-     "lift": 1.0026122721209427,
-     "low": -0.22808156923640277,
-     "high": 4.195440026586982,
+     "n": 2220,
+     "mean": 0.05855855855855856,
+     "lift": 0.5451903516419645,
+     "low": -0.3176192354523536,
+     "high": 2.498945672054778,
      "verdict": "undecided",
-     "naive_low": 0.14889688966774473,
-     "naive_high": 1.8563276545741407
+     "naive_low": -0.04764670343542099,
+     "naive_high": 1.1380274067193499
     }
    ],
    "history": [
     {
-     "at": "2026-11-28T20:08:27",
+     "at": "2026-11-29T17:51:18",
      "served": {
       "control": 0.5,
       "treatment": 0.5
@@ -88,18 +125,18 @@
      "verdicts": {
       "treatment": [
        "undecided",
-       0.3857,
-       -0.2621,
-       1.6023
+       0.3017,
+       -0.3107,
+       1.4583
       ]
      },
      "identities": {
-      "control": 1226,
-      "treatment": 1274
+      "control": 1235,
+      "treatment": 1265
      }
     },
     {
-     "at": "2026-11-28T20:11:02",
+     "at": "2026-11-29T17:53:59",
      "served": {
       "control": 0.4,
       "treatment": 0.6
@@ -108,18 +145,18 @@
      "verdicts": {
       "treatment": [
        "undecided",
-       0.4303,
-       -0.0692,
-       1.198
+       0.2745,
+       -0.1596,
+       0.9328
       ]
      },
      "identities": {
-      "control": 2232,
-      "treatment": 2768
+      "control": 2227,
+      "treatment": 2773
      }
     },
     {
-     "at": "2026-11-28T20:13:48",
+     "at": "2026-11-29T17:56:45",
      "served": {
       "control": 0.30000000000000004,
       "treatment": 0.7
@@ -127,19 +164,19 @@
      "decision": "reallocated",
      "verdicts": {
       "treatment": [
-       "winner",
-       0.5136,
-       0.059,
-       1.1633
+       "undecided",
+       0.2681,
+       -0.0972,
+       0.7811
       ]
      },
      "identities": {
-      "control": 2990,
-      "treatment": 4510
+      "control": 2985,
+      "treatment": 4515
      }
     },
     {
-     "at": "2026-11-28T20:16:30",
+     "at": "2026-11-29T17:59:43",
      "served": {
       "control": 0.19999999999999996,
       "treatment": 0.8
@@ -147,19 +184,39 @@
      "decision": "reallocated",
      "verdicts": {
       "treatment": [
-       "winner",
-       0.479,
-       0.0783,
-       1.0285
+       "undecided",
+       0.2463,
+       -0.0766,
+       0.6822
       ]
      },
      "identities": {
-      "control": 3489,
-      "treatment": 6511
+      "control": 3502,
+      "treatment": 6498
      }
     },
     {
-     "at": "2026-11-28T20:19:18",
+     "at": "2026-11-29T18:02:45",
+     "served": {
+      "control": 0.18999999999999995,
+      "treatment": 0.81
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.3317,
+       0.0137,
+       0.7494
+      ]
+     },
+     "identities": {
+      "control": 3979,
+      "treatment": 8521
+     }
+    },
+    {
+     "at": "2026-11-29T18:05:44",
      "served": {
       "control": 0.18000000000000005,
       "treatment": 0.82
@@ -168,18 +225,38 @@
      "verdicts": {
       "treatment": [
        "winner",
-       0.533,
-       0.1489,
-       1.0455
+       0.308,
+       0.0177,
+       0.681
       ]
      },
      "identities": {
-      "control": 3932,
-      "treatment": 8568
+      "control": 4389,
+      "treatment": 10611
      }
     },
     {
-     "at": "2026-11-28T20:21:56",
+     "at": "2026-11-29T18:08:38",
+     "served": {
+      "control": 0.18000000000000005,
+      "treatment": 0.82
+     },
+     "decision": "hold",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2461,
+       -0.0138,
+       0.5745
+      ]
+     },
+     "identities": {
+      "control": 4817,
+      "treatment": 12683
+     }
+    },
+    {
+     "at": "2026-11-29T18:11:36",
      "served": {
       "control": 0.18000000000000005,
       "treatment": 0.82
@@ -188,57 +265,1667 @@
      "verdicts": {
       "treatment": [
        "winner",
-       0.5431,
-       0.1824,
-       1.0139
+       0.2868,
+       0.0313,
+       0.6056
       ]
      },
      "identities": {
-      "control": 4399,
-      "treatment": 10601
-     }
-    },
-    {
-     "at": "2026-11-28T20:24:33",
-     "served": {
-      "control": 0.18000000000000005,
-      "treatment": 0.82
-     },
-     "decision": "hold",
-     "verdicts": {
-      "treatment": [
-       "winner",
-       0.449,
-       0.1319,
-       0.8549
-      ]
-     },
-     "identities": {
-      "control": 4852,
-      "treatment": 12648
-     }
-    },
-    {
-     "at": "2026-11-28T20:27:15",
-     "served": {
-      "control": 0.18000000000000005,
-      "treatment": 0.82
-     },
-     "decision": "hold",
-     "verdicts": {
-      "treatment": [
-       "winner",
-       0.4598,
-       0.1589,
-       0.8389
-      ]
-     },
-     "identities": {
-      "control": 5324,
-      "treatment": 14676
+      "control": 5245,
+      "treatment": 14755
      }
     }
    ]
   }
- }
+ },
+ "frames": [
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.4,
+    "treatment": 0.6
+   },
+   "gate": {
+    "label": "HOLD",
+    "variant": null,
+    "exit": 10,
+    "lines": [
+     [
+      "why",
+      "no variant is called yet: keep the experiment running"
+     ],
+     [
+      "info",
+      "treatment: lift +30.2%, always-valid interval [-31.1%, +145.8%], undecided; about 8,448 more identities to call it if the rates hold (~0.2 h at today's rate)"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.029 conversion-rate points (chance it is best 93%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.281 conversion-rate points (chance it is best 7%)"
+     ],
+     [
+      "ok",
+      "sample ratio: too little traffic to check (identities first seen since the last reallocation (12:21:19 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 1235,
+     "mean": 0.04129554655870445,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0724,
+     "loss": 0.012814183211299724
+    },
+    {
+     "variant": "treatment",
+     "n": 1265,
+     "mean": 0.05375494071146245,
+     "lift": 0.30171277997364965,
+     "low": -0.3107280872376721,
+     "high": 1.4583275920181054,
+     "verdict": "undecided",
+     "naive_low": -0.1599244819801785,
+     "naive_high": 0.7633500419274777,
+     "chance_best": 0.9276,
+     "loss": 0.00029224747011258757
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 0.1868909122913749,
+   "identities": 2500,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 453,
+     "mean": 0.017660044150110375,
+     "lift": -0.45884578997161773,
+     "low": -0.9746035515379311,
+     "high": 10.53105637856523,
+     "verdict": "undecided",
+     "naive_low": -0.9239871285423523,
+     "naive_high": 0.006295548599116851
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 607,
+     "mean": 0.085667215815486,
+     "lift": 0.8462762029199571,
+     "low": -0.3220450732225215,
+     "high": 4.0279682067822264,
+     "verdict": "undecided",
+     "naive_low": 0.032704444715583425,
+     "naive_high": 1.6598479611243309
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 205,
+     "mean": 0.03902439024390244,
+     "lift": -0.11707317073170731,
+     "low": -0.9793594514397246,
+     "high": 36.76836567910282,
+     "verdict": "undecided",
+     "naive_low": -0.966343273166589,
+     "naive_high": 0.7321969317031743
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    }
+   ]
+  },
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.30000000000000004,
+    "treatment": 0.7
+   },
+   "gate": {
+    "label": "HOLD",
+    "variant": null,
+    "exit": 10,
+    "lines": [
+     [
+      "why",
+      "no variant is called yet: keep the experiment running"
+     ],
+     [
+      "info",
+      "treatment: lift +27.4%, always-valid interval [-16.0%, +93.3%], undecided; about 8,291 more identities to call it if the rates hold (~0.1 h at today's rate)"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.008 conversion-rate points (chance it is best 97%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.132 conversion-rate points (chance it is best 3%)"
+     ],
+     [
+      "ok",
+      "sample ratio: too little traffic to check (identities first seen since the last reallocation (12:23:59 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 2227,
+     "mean": 0.041311180960933995,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0322,
+     "loss": 0.011318695183690523
+    },
+    {
+     "variant": "treatment",
+     "n": 2773,
+     "mean": 0.05265055896141363,
+     "lift": 0.27448690007682774,
+     "low": -0.1596142127639597,
+     "high": 0.9328228572376103,
+     "verdict": "undecided",
+     "naive_low": -0.05040245538112914,
+     "naive_high": 0.5993762555347844,
+     "chance_best": 0.9678,
+     "loss": 8.151916351987013e-05
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 3.0956501941309114,
+   "identities": 5000,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 996,
+     "mean": 0.015060240963855422,
+     "lift": -0.5626737720111215,
+     "low": -0.9254843164699514,
+     "high": 1.5666305484516836,
+     "verdict": "undecided",
+     "naive_low": -0.8376485185803098,
+     "naive_high": -0.28769902544193293
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 1347,
+     "mean": 0.08240534521158129,
+     "lift": 0.8274597143980087,
+     "low": -0.03797300551866711,
+     "high": 2.4714296240181577,
+     "verdict": "undecided",
+     "naive_low": 0.23877561038882889,
+     "naive_high": 1.4161438184071882
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 430,
+     "mean": 0.046511627906976744,
+     "lift": 0.05736434108527133,
+     "low": -0.8413913111860691,
+     "high": 6.048916160641592,
+     "verdict": "undecided",
+     "naive_low": -0.6352845952292405,
+     "naive_high": 0.750013277399783
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    },
+    {
+     "at": "2026-11-29T17:53:59",
+     "served": {
+      "control": 0.4,
+      "treatment": 0.6
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2745,
+       -0.1596,
+       0.9328
+      ]
+     },
+     "identities": {
+      "control": 2227,
+      "treatment": 2773
+     }
+    }
+   ]
+  },
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.19999999999999996,
+    "treatment": 0.8
+   },
+   "gate": {
+    "label": "HOLD",
+    "variant": null,
+    "exit": 10,
+    "lines": [
+     [
+      "why",
+      "no variant is called yet: keep the experiment running"
+     ],
+     [
+      "info",
+      "treatment: lift +26.8%, always-valid interval [-9.7%, +78.1%], undecided; about 7,135 more identities to call it if the rates hold (~0.1 h at today's rate)"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.003 conversion-rate points (chance it is best 99%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.089 conversion-rate points (chance it is best 1%)"
+     ],
+     [
+      "ok",
+      "sample ratio: too little traffic to check (identities first seen since the last reallocation (12:26:46 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 2985,
+     "mean": 0.040871021775544386,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0138,
+     "loss": 0.010887873203079863
+    },
+    {
+     "variant": "treatment",
+     "n": 4515,
+     "mean": 0.051827242524916946,
+     "lift": 0.26806818800718935,
+     "low": -0.09721175275326621,
+     "high": 0.7811451736769983,
+     "verdict": "undecided",
+     "naive_low": -0.0032500617828880585,
+     "naive_high": 0.5393864377972666,
+     "chance_best": 0.9862,
+     "loss": 2.617521682612734e-05
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 8.381508873270036,
+   "identities": 7500,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 1608,
+     "mean": 0.020522388059701493,
+     "lift": -0.47975746268656716,
+     "low": -0.8178399196624464,
+     "high": 0.485793688325036,
+     "verdict": "undecided",
+     "naive_low": -0.7161268077034102,
+     "naive_high": -0.24338811766972407
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 2214,
+     "mean": 0.07542908762420958,
+     "lift": 0.7923387964038371,
+     "low": 0.044111135146120084,
+     "high": 2.0767590278067285,
+     "verdict": "winner",
+     "naive_low": 0.28625849620797184,
+     "naive_high": 1.2984190965997024
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 693,
+     "mean": 0.049062049062049064,
+     "lift": 0.2239690134426977,
+     "low": -0.7030424630523593,
+     "high": 4.044829510867188,
+     "verdict": "undecided",
+     "naive_low": -0.4487510417699525,
+     "naive_high": 0.8966890686553477
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    },
+    {
+     "at": "2026-11-29T17:53:59",
+     "served": {
+      "control": 0.4,
+      "treatment": 0.6
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2745,
+       -0.1596,
+       0.9328
+      ]
+     },
+     "identities": {
+      "control": 2227,
+      "treatment": 2773
+     }
+    },
+    {
+     "at": "2026-11-29T17:56:45",
+     "served": {
+      "control": 0.30000000000000004,
+      "treatment": 0.7
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2681,
+       -0.0972,
+       0.7811
+      ]
+     },
+     "identities": {
+      "control": 2985,
+      "treatment": 4515
+     }
+    }
+   ]
+  },
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.18999999999999995,
+    "treatment": 0.81
+   },
+   "gate": {
+    "label": "HOLD",
+    "variant": null,
+    "exit": 10,
+    "lines": [
+     [
+      "why",
+      "no variant is called yet: keep the experiment running"
+     ],
+     [
+      "info",
+      "treatment: lift +24.6%, always-valid interval [-7.7%, +68.2%], undecided; about 8,077 more identities to call it if the rates hold (~0.1 h at today's rate)"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.002 conversion-rate points (chance it is best 99%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.001 conversion-rate points (chance it is best 1%)"
+     ],
+     [
+      "ok",
+      "sample ratio: too little traffic to check (identities first seen since the last reallocation (12:29:44 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 3502,
+     "mean": 0.041119360365505425,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0104,
+     "loss": 0.010010371045067476
+    },
+    {
+     "variant": "treatment",
+     "n": 6498,
+     "mean": 0.05124653739612189,
+     "lift": 0.24628731917513091,
+     "low": -0.07664951399815301,
+     "high": 0.6821695612706133,
+     "verdict": "undecided",
+     "naive_low": 0.008074918739669035,
+     "naive_high": 0.48449971961059274,
+     "chance_best": 0.9896,
+     "loss": 1.9398370145841555e-05
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 15.170511191863397,
+   "identities": 10000,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 2294,
+     "mean": 0.01918047079337402,
+     "lift": -0.5306656228315214,
+     "low": -0.8036969821850464,
+     "high": 0.12211600231111652,
+     "verdict": "undecided",
+     "naive_low": -0.7189410593649866,
+     "naive_high": -0.3423901862980562
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 3204,
+     "mean": 0.07428214731585518,
+     "lift": 0.7391926758218894,
+     "low": 0.0855436305032744,
+     "high": 1.78642983905692,
+     "verdict": "winner",
+     "naive_low": 0.2991870294363357,
+     "naive_high": 1.1791983222074431
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 1000,
+     "mean": 0.051,
+     "lift": 0.3948499999999999,
+     "low": -0.597935853429441,
+     "high": 3.8390450605835404,
+     "verdict": "undecided",
+     "naive_low": -0.31219160889083003,
+     "naive_high": 1.1018916088908297
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    },
+    {
+     "at": "2026-11-29T17:53:59",
+     "served": {
+      "control": 0.4,
+      "treatment": 0.6
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2745,
+       -0.1596,
+       0.9328
+      ]
+     },
+     "identities": {
+      "control": 2227,
+      "treatment": 2773
+     }
+    },
+    {
+     "at": "2026-11-29T17:56:45",
+     "served": {
+      "control": 0.30000000000000004,
+      "treatment": 0.7
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2681,
+       -0.0972,
+       0.7811
+      ]
+     },
+     "identities": {
+      "control": 2985,
+      "treatment": 4515
+     }
+    },
+    {
+     "at": "2026-11-29T17:59:43",
+     "served": {
+      "control": 0.19999999999999996,
+      "treatment": 0.8
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2463,
+       -0.0766,
+       0.6822
+      ]
+     },
+     "identities": {
+      "control": 3502,
+      "treatment": 6498
+     }
+    }
+   ]
+  },
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.18000000000000005,
+    "treatment": 0.82
+   },
+   "gate": {
+    "label": "SHIP",
+    "variant": "treatment",
+    "exit": 0,
+    "lines": [
+     [
+      "why",
+      "treatment is a winner: lift +33.2%, always-valid interval [+1.4%, +74.9%]"
+     ],
+     [
+      "info",
+      "treatment: lift +33.2%, always-valid interval [+1.4%, +74.9%], winner"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.000 conversion-rate points (chance it is best 100%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.345 conversion-rate points (chance it is best 0%)"
+     ],
+     [
+      "ok",
+      "sample ratio: too little traffic to check (identities first seen since the last reallocation (12:32:46 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 3979,
+     "mean": 0.040713747172656446,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0006,
+     "loss": 0.01345478373809763
+    },
+    {
+     "variant": "treatment",
+     "n": 8521,
+     "mean": 0.05421898838164535,
+     "lift": 0.33171206648498064,
+     "low": 0.013747622501221635,
+     "high": 0.7494068431411394,
+     "verdict": "winner",
+     "naive_low": 0.09868931811840592,
+     "naive_high": 0.5647348148515552,
+     "chance_best": 0.9994,
+     "loss": 2.366994069415318e-07
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 30.670402785613874,
+   "identities": 12500,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 2995,
+     "mean": 0.021702838063439065,
+     "lift": -0.47215597424278555,
+     "low": -0.7438298324124477,
+     "high": 0.08763373249681061,
+     "verdict": "undecided",
+     "naive_low": -0.6577750918467279,
+     "naive_high": -0.2865368566388433
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 4209,
+     "mean": 0.07674031836540746,
+     "lift": 0.8280640124902419,
+     "low": 0.1898659088694883,
+     "high": 1.808566922416528,
+     "verdict": "winner",
+     "naive_low": 0.40005967570357304,
+     "naive_high": 1.2560683492769107
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 1317,
+     "mean": 0.05618830675778284,
+     "lift": 0.5732725892179196,
+     "low": -0.47259429696087996,
+     "high": 3.6931359022503054,
+     "verdict": "undecided",
+     "naive_low": -0.16075884603916824,
+     "naive_high": 1.3073040244750074
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    },
+    {
+     "at": "2026-11-29T17:53:59",
+     "served": {
+      "control": 0.4,
+      "treatment": 0.6
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2745,
+       -0.1596,
+       0.9328
+      ]
+     },
+     "identities": {
+      "control": 2227,
+      "treatment": 2773
+     }
+    },
+    {
+     "at": "2026-11-29T17:56:45",
+     "served": {
+      "control": 0.30000000000000004,
+      "treatment": 0.7
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2681,
+       -0.0972,
+       0.7811
+      ]
+     },
+     "identities": {
+      "control": 2985,
+      "treatment": 4515
+     }
+    },
+    {
+     "at": "2026-11-29T17:59:43",
+     "served": {
+      "control": 0.19999999999999996,
+      "treatment": 0.8
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2463,
+       -0.0766,
+       0.6822
+      ]
+     },
+     "identities": {
+      "control": 3502,
+      "treatment": 6498
+     }
+    },
+    {
+     "at": "2026-11-29T18:02:45",
+     "served": {
+      "control": 0.18999999999999995,
+      "treatment": 0.81
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.3317,
+       0.0137,
+       0.7494
+      ]
+     },
+     "identities": {
+      "control": 3979,
+      "treatment": 8521
+     }
+    }
+   ]
+  },
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.18000000000000005,
+    "treatment": 0.82
+   },
+   "gate": {
+    "label": "SHIP",
+    "variant": "treatment",
+    "exit": 0,
+    "lines": [
+     [
+      "why",
+      "treatment is a winner: lift +30.8%, always-valid interval [+1.8%, +68.1%]"
+     ],
+     [
+      "info",
+      "treatment: lift +30.8%, always-valid interval [+1.8%, +68.1%], winner"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.000 conversion-rate points (chance it is best 100%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.284 conversion-rate points (chance it is best 0%)"
+     ],
+     [
+      "ok",
+      "sample ratio: p = 0.037 (identities first seen since the last reallocation (12:32:46 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 4389,
+     "mean": 0.042150831624515835,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0006,
+     "loss": 0.012840514383410499
+    },
+    {
+     "variant": "treatment",
+     "n": 10611,
+     "mean": 0.0551314673452078,
+     "lift": 0.3079568117736058,
+     "low": 0.017707340403386285,
+     "high": 0.6809852435444645,
+     "verdict": "winner",
+     "naive_low": 0.09665363414720521,
+     "naive_high": 0.5192599894000062,
+     "chance_best": 0.9994,
+     "loss": 3.5467960871742865e-07
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 40.38275772707277,
+   "identities": 15000,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 3743,
+     "mean": 0.02351055303232701,
+     "lift": -0.4533796419983971,
+     "low": -0.7078548421502033,
+     "high": 0.02275806308390771,
+     "verdict": "undecided",
+     "naive_low": -0.6263379809503835,
+     "naive_high": -0.2804213030464106
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 5239,
+     "mean": 0.07635044855888529,
+     "lift": 0.7825820516169217,
+     "low": 0.2005089156706481,
+     "high": 1.6468764448714417,
+     "verdict": "winner",
+     "naive_low": 0.39369300476299235,
+     "naive_high": 1.1714710984708512
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 1629,
+     "mean": 0.05954573357888275,
+     "lift": 0.5642206167068045,
+     "low": -0.3920144381036439,
+     "high": 3.0244148727790385,
+     "verdict": "undecided",
+     "naive_low": -0.09868381609378973,
+     "naive_high": 1.2271250495073989
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    },
+    {
+     "at": "2026-11-29T17:53:59",
+     "served": {
+      "control": 0.4,
+      "treatment": 0.6
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2745,
+       -0.1596,
+       0.9328
+      ]
+     },
+     "identities": {
+      "control": 2227,
+      "treatment": 2773
+     }
+    },
+    {
+     "at": "2026-11-29T17:56:45",
+     "served": {
+      "control": 0.30000000000000004,
+      "treatment": 0.7
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2681,
+       -0.0972,
+       0.7811
+      ]
+     },
+     "identities": {
+      "control": 2985,
+      "treatment": 4515
+     }
+    },
+    {
+     "at": "2026-11-29T17:59:43",
+     "served": {
+      "control": 0.19999999999999996,
+      "treatment": 0.8
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2463,
+       -0.0766,
+       0.6822
+      ]
+     },
+     "identities": {
+      "control": 3502,
+      "treatment": 6498
+     }
+    },
+    {
+     "at": "2026-11-29T18:02:45",
+     "served": {
+      "control": 0.18999999999999995,
+      "treatment": 0.81
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.3317,
+       0.0137,
+       0.7494
+      ]
+     },
+     "identities": {
+      "control": 3979,
+      "treatment": 8521
+     }
+    },
+    {
+     "at": "2026-11-29T18:05:44",
+     "served": {
+      "control": 0.18000000000000005,
+      "treatment": 0.82
+     },
+     "decision": "hold",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.308,
+       0.0177,
+       0.681
+      ]
+     },
+     "identities": {
+      "control": 4389,
+      "treatment": 10611
+     }
+    }
+   ]
+  },
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.18000000000000005,
+    "treatment": 0.82
+   },
+   "gate": {
+    "label": "HOLD",
+    "variant": null,
+    "exit": 10,
+    "lines": [
+     [
+      "why",
+      "no variant is called yet: keep the experiment running"
+     ],
+     [
+      "info",
+      "treatment: lift +24.6%, always-valid interval [-1.4%, +57.4%], undecided; about 2,246 more identities to call it if the rates hold (~0.0 h at today's rate)"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.000 conversion-rate points (chance it is best 100%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.063 conversion-rate points (chance it is best 0%)"
+     ],
+     [
+      "ok",
+      "sample ratio: p = 0.022 (identities first seen since the last reallocation (12:32:46 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 4817,
+     "mean": 0.043595598920489934,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0022,
+     "loss": 0.010628143080295152
+    },
+    {
+     "variant": "treatment",
+     "n": 12683,
+     "mean": 0.054324686588346605,
+     "lift": 0.24610483474316935,
+     "low": -0.01379525150386407,
+     "high": 0.5744978530453562,
+     "verdict": "undecided",
+     "naive_low": 0.058063695104312335,
+     "naive_high": 0.4341459743820265,
+     "chance_best": 0.9978,
+     "loss": 1.698416193987043e-06
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 42.197501797680275,
+   "identities": 17500,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 4474,
+     "mean": 0.021904336164506034,
+     "lift": -0.5524860940568008,
+     "low": -0.7447168925149432,
+     "high": -0.21550353258583155,
+     "verdict": "loser",
+     "naive_low": -0.6826681571141106,
+     "naive_high": -0.4223040309994911
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 6290,
+     "mean": 0.07694753577106518,
+     "lift": 0.832546652877892,
+     "low": 0.26162849090754636,
+     "high": 1.6618194335150442,
+     "verdict": "winner",
+     "naive_low": 0.45222543702877827,
+     "naive_high": 1.212867868727006
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 1919,
+     "mean": 0.055758207399687336,
+     "lift": 0.493523412491625,
+     "low": -0.3880882699899384,
+     "high": 2.645316921157813,
+     "verdict": "undecided",
+     "naive_low": -0.11528975195128927,
+     "naive_high": 1.1023365769345392
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    },
+    {
+     "at": "2026-11-29T17:53:59",
+     "served": {
+      "control": 0.4,
+      "treatment": 0.6
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2745,
+       -0.1596,
+       0.9328
+      ]
+     },
+     "identities": {
+      "control": 2227,
+      "treatment": 2773
+     }
+    },
+    {
+     "at": "2026-11-29T17:56:45",
+     "served": {
+      "control": 0.30000000000000004,
+      "treatment": 0.7
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2681,
+       -0.0972,
+       0.7811
+      ]
+     },
+     "identities": {
+      "control": 2985,
+      "treatment": 4515
+     }
+    },
+    {
+     "at": "2026-11-29T17:59:43",
+     "served": {
+      "control": 0.19999999999999996,
+      "treatment": 0.8
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2463,
+       -0.0766,
+       0.6822
+      ]
+     },
+     "identities": {
+      "control": 3502,
+      "treatment": 6498
+     }
+    },
+    {
+     "at": "2026-11-29T18:02:45",
+     "served": {
+      "control": 0.18999999999999995,
+      "treatment": 0.81
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.3317,
+       0.0137,
+       0.7494
+      ]
+     },
+     "identities": {
+      "control": 3979,
+      "treatment": 8521
+     }
+    },
+    {
+     "at": "2026-11-29T18:05:44",
+     "served": {
+      "control": 0.18000000000000005,
+      "treatment": 0.82
+     },
+     "decision": "hold",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.308,
+       0.0177,
+       0.681
+      ]
+     },
+     "identities": {
+      "control": 4389,
+      "treatment": 10611
+     }
+    },
+    {
+     "at": "2026-11-29T18:08:38",
+     "served": {
+      "control": 0.18000000000000005,
+      "treatment": 0.82
+     },
+     "decision": "hold",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2461,
+       -0.0138,
+       0.5745
+      ]
+     },
+     "identities": {
+      "control": 4817,
+      "treatment": 12683
+     }
+    }
+   ]
+  },
+  {
+   "experiment": "Checkout button copy",
+   "status": "running",
+   "metric": "purchase",
+   "served": {
+    "control": 0.18000000000000005,
+    "treatment": 0.82
+   },
+   "gate": {
+    "label": "SHIP",
+    "variant": "treatment",
+    "exit": 0,
+    "lines": [
+     [
+      "why",
+      "treatment is a winner: lift +28.7%, always-valid interval [+3.1%, +60.6%]"
+     ],
+     [
+      "info",
+      "treatment: lift +28.7%, always-valid interval [+3.1%, +60.6%], winner"
+     ],
+     [
+      "info",
+      "expected loss if you ship treatment: 0.000 conversion-rate points (chance it is best 100%)"
+     ],
+     [
+      "info",
+      "expected loss if you ship control: 1.240 conversion-rate points (chance it is best 0%)"
+     ],
+     [
+      "ok",
+      "sample ratio: p = 0.012 (identities first seen since the last reallocation (12:32:46 UTC))"
+     ],
+     [
+      "ok",
+      "guardrails: none credibly worse"
+     ],
+     [
+      "ok",
+      "wiring: 0 failed, 0 warnings of 2 checks (marshal doctor)"
+     ]
+    ]
+   },
+   "arms": [
+    {
+     "variant": "control",
+     "n": 5245,
+     "mean": 0.043660629170638704,
+     "lift": null,
+     "low": null,
+     "high": null,
+     "verdict": null,
+     "naive_low": null,
+     "naive_high": null,
+     "chance_best": 0.0002,
+     "loss": 0.012402006584010122
+    },
+    {
+     "variant": "treatment",
+     "n": 14755,
+     "mean": 0.056184344290071166,
+     "lift": 0.28684229607608414,
+     "low": 0.031347078076771284,
+     "high": 0.605631246910947,
+     "verdict": "winner",
+     "naive_low": 0.10295717881090052,
+     "naive_high": 0.4707274133412678,
+     "chance_best": 0.9998,
+     "loss": 4.449250948870831e-08
+    }
+   ],
+   "guardrails": [],
+   "extra_conversions": 59.55026539290134,
+   "identities": 20000,
+   "trait": "device",
+   "segments": [
+    {
+     "segment": "android",
+     "variant": "treatment",
+     "n": 5167,
+     "mean": 0.022643700406425393,
+     "lift": -0.5271779700848793,
+     "low": -0.7196777411905184,
+     "high": -0.20248690588286045,
+     "verdict": "loser",
+     "naive_low": -0.6572359273607018,
+     "naive_high": -0.3971200128090569
+    },
+    {
+     "segment": "desktop",
+     "variant": "treatment",
+     "n": 7368,
+     "mean": 0.07899022801302931,
+     "lift": 0.8521129778844503,
+     "low": 0.3056229515662503,
+     "high": 1.627345420615443,
+     "verdict": "winner",
+     "naive_low": 0.48940207478738174,
+     "naive_high": 1.214823880981519
+    },
+    {
+     "segment": "ios",
+     "variant": "treatment",
+     "n": 2220,
+     "mean": 0.05855855855855856,
+     "lift": 0.5451903516419645,
+     "low": -0.3176192354523536,
+     "high": 2.498945672054778,
+     "verdict": "undecided",
+     "naive_low": -0.04764670343542099,
+     "naive_high": 1.1380274067193499
+    }
+   ],
+   "history": [
+    {
+     "at": "2026-11-29T17:51:18",
+     "served": {
+      "control": 0.5,
+      "treatment": 0.5
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.3017,
+       -0.3107,
+       1.4583
+      ]
+     },
+     "identities": {
+      "control": 1235,
+      "treatment": 1265
+     }
+    },
+    {
+     "at": "2026-11-29T17:53:59",
+     "served": {
+      "control": 0.4,
+      "treatment": 0.6
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2745,
+       -0.1596,
+       0.9328
+      ]
+     },
+     "identities": {
+      "control": 2227,
+      "treatment": 2773
+     }
+    },
+    {
+     "at": "2026-11-29T17:56:45",
+     "served": {
+      "control": 0.30000000000000004,
+      "treatment": 0.7
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2681,
+       -0.0972,
+       0.7811
+      ]
+     },
+     "identities": {
+      "control": 2985,
+      "treatment": 4515
+     }
+    },
+    {
+     "at": "2026-11-29T17:59:43",
+     "served": {
+      "control": 0.19999999999999996,
+      "treatment": 0.8
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2463,
+       -0.0766,
+       0.6822
+      ]
+     },
+     "identities": {
+      "control": 3502,
+      "treatment": 6498
+     }
+    },
+    {
+     "at": "2026-11-29T18:02:45",
+     "served": {
+      "control": 0.18999999999999995,
+      "treatment": 0.81
+     },
+     "decision": "reallocated",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.3317,
+       0.0137,
+       0.7494
+      ]
+     },
+     "identities": {
+      "control": 3979,
+      "treatment": 8521
+     }
+    },
+    {
+     "at": "2026-11-29T18:05:44",
+     "served": {
+      "control": 0.18000000000000005,
+      "treatment": 0.82
+     },
+     "decision": "hold",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.308,
+       0.0177,
+       0.681
+      ]
+     },
+     "identities": {
+      "control": 4389,
+      "treatment": 10611
+     }
+    },
+    {
+     "at": "2026-11-29T18:08:38",
+     "served": {
+      "control": 0.18000000000000005,
+      "treatment": 0.82
+     },
+     "decision": "hold",
+     "verdicts": {
+      "treatment": [
+       "undecided",
+       0.2461,
+       -0.0138,
+       0.5745
+      ]
+     },
+     "identities": {
+      "control": 4817,
+      "treatment": 12683
+     }
+    },
+    {
+     "at": "2026-11-29T18:11:36",
+     "served": {
+      "control": 0.18000000000000005,
+      "treatment": 0.82
+     },
+     "decision": "hold",
+     "verdicts": {
+      "treatment": [
+       "winner",
+       0.2868,
+       0.0313,
+       0.6056
+      ]
+     },
+     "identities": {
+      "control": 5245,
+      "treatment": 14755
+     }
+    }
+   ]
+  }
+ ]
 }

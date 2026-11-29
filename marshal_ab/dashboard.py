@@ -67,6 +67,9 @@ def snapshot(args, trait):
 def record(args):
     """Save what the dashboard shows now (every trait given) so `serve --replay FILE` can show it with no Flagsmith."""
     out = {"recorded_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "states": {t: snapshot(args, t) for t in args.traits}}
+    if getattr(args, "frame", False):  # one step of a time-lapse (sandbox/demo.sh with REPLAY=1): keep earlier moments
+        old = json.loads(Path(args.out).read_text()) if Path(args.out).exists() else {}
+        out["frames"] = old.get("frames", []) + [out["states"][args.traits[0]]]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, default=str, indent=1))
     # The same page next to the recording works on any static host (GitHub Pages: serve /docs): it falls back to replay.json.
@@ -77,7 +80,7 @@ def record(args):
 def replayed(file, trait):
     rec = json.loads(Path(file).read_text())
     state = rec["states"].get(trait) or next(iter(rec["states"].values()))
-    return {**state, "replay": True, "recorded_at": rec["recorded_at"]}
+    return {**state, "replay": True, "recorded_at": rec["recorded_at"], "frames": rec.get("frames", [])}
 
 
 def serve(args):

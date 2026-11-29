@@ -23,7 +23,7 @@ until curl -sf -o /dev/null http://localhost:8100/api/v1/; do
 done
 
 echo "3/5 admin, organisation and API key (sandbox/.env), then a running 50/50 experiment"
-[ -f sandbox/.env ] && grep -q FLAGSMITH_API_KEY sandbox/.env || "$PY" sandbox/bootstrap.py
+[ -f sandbox/.env ] && grep -q FLAGSMITH_API_KEY sandbox/.env && grep -q MARSHAL_WAREHOUSE_DSN sandbox/.env || "$PY" sandbox/bootstrap.py
 "$PY" sandbox/seed_experiment.py > /dev/null
 
 echo "4/5 Marshal's dashboard: http://localhost:8765"

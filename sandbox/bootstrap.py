@@ -1,7 +1,8 @@
 """Create the sandbox admin, organisation and admin API key on the local Flagsmith (port 8100).
 
 Idempotent. Writes sandbox/.env (git-ignored): FLAGSMITH_API_URL, FLAGSMITH_API_KEY_localhost_8100 (the name the
-Flagsmith CLI looks for), FLAGSMITH_ADMIN_EMAIL, FLAGSMITH_ADMIN_PASSWORD, FLAGSMITH_ORGANISATION. Prints no secrets.
+Flagsmith CLI looks for), FLAGSMITH_ADMIN_EMAIL, FLAGSMITH_ADMIN_PASSWORD, FLAGSMITH_ORGANISATION and
+MARSHAL_WAREHOUSE_DSN (the sandbox Postgres that holds the events). Prints no secrets.
 """
 import json
 import secrets
@@ -31,6 +32,8 @@ def main():
     env.setdefault("FLAGSMITH_API_URL", "http://localhost:8100")
     env.setdefault("FLAGSMITH_ADMIN_EMAIL", "admin@marshal.test")
     env.setdefault("FLAGSMITH_ADMIN_PASSWORD", secrets.token_urlsafe(18))
+    # The sandbox's own Postgres holds the events ("Flagsmith database" warehouse); compose publishes it on 5442.
+    env.setdefault("MARSHAL_WAREHOUSE_DSN", "postgresql://postgres:password@localhost:5442/flagsmith")
     ENV_FILE.write_text("".join(f"{k}={v}\n" for k, v in env.items()))
 
     # createsuperuser fails harmlessly when the user exists; it needs these fields on 2.295.2.

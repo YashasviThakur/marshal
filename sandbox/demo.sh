@@ -5,7 +5,7 @@
 # REPLAY=1 also records each round into docs/replay.json, so the replay page can play the run back.
 # With a third argument "guardrail" the treatment also inflates a checkout_error metric, and Marshal must halt on it
 # (ON_BREACH=protect: move traffic off the treatment instead).
-export UV_CACHE_DIR=E:/uv-cache PYTHONIOENCODING=utf-8
+export PYTHONIOENCODING=utf-8
 ROUNDS=${1:-6}; USERS=${2:-1000}; G=""; H=""; [ "$3" = guardrail ] && G="--guardrail" && H="--health"  # --health: Flagsmith shows the feature Unhealthy while Marshal holds
 if [ -z "$PY" ]; then if [ -x .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi; fi  # Windows or Linux/macOS venv
 $PY sandbox/seed_experiment.py --reset $G > /dev/null && mkdir -p .marshal && rm -f .marshal/decisions.jsonl

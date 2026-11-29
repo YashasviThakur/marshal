@@ -35,7 +35,7 @@ def snapshot(args, trait):
                                    trait)[1][steer.id]
     arms, served = stats[steer.id], configured_split(exp)
     wins = win_probabilities(arms, occurrence=steer.aggregation == "occurrence", lower_is_better=steer.lower_is_better,
-                             draws=5000, rng=random.Random(1)) if all(a.n > 1 for a in arms.values()) else {}
+                             draws=5000, rng=random.Random(1)) if arms and all(a.n > 1 for a in arms.values()) else {}
 
     def row(variant, a, control, alpha=0.05):
         cs = confidence_sequence(control, a, alpha) if variant != CONTROL and control else None

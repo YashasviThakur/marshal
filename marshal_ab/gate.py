@@ -73,8 +73,8 @@ def judge_wiring(raw: dict, served: dict[str, float], metric_events: list[str], 
         if age > stale_minutes:
             out.append(("warn", f"last exposure {age / 60:.1f} h ago: is exposure tracking still on?"))
     elif ids == 0:
-        out.append(("fail", "no exposures recorded for this experiment: is get_experiment_flag called (a plain flag read "
-                    "records nothing)?"))
+        out.append(("warn", "no exposures recorded yet: if traffic is arriving, is get_experiment_flag called (a plain "
+                    "flag read records nothing)?"))
     return out
 
 

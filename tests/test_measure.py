@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from marshal_ab.measure import Metric, counts_since, read_stats  # noqa: E402
+from marshal_ab.measure import Metric, counts_since, read_stats, wiring_counts  # noqa: E402
 from marshal_ab.stats import VariantStats, compare_to_control, infer, srm_p_value  # noqa: E402
 
 
@@ -109,6 +109,13 @@ class Sql(unittest.TestCase):
         self.assertEqual(counts_since(self.conn, "k", "f", T0, end, "ev"), {"control": 3, "treatment": 2})  # a c e | b d
         # at +10 min only e's move (first seen +1) is excluded; nobody was first seen later
         self.assertEqual(counts_since(self.conn, "k", "f", T0 + timedelta(minutes=10), end, "ev"), {})
+
+    def test_wiring_counts(self):
+        raw = wiring_counts(self.conn, "k", "f", T0, T0 + timedelta(hours=1), ["buy"], "ev")
+        self.assertEqual(raw["values"], {"control": 3, "treatment": 3})  # a c e | b d e
+        self.assertEqual((raw["identities"], raw["multi"]), (5, 1))  # e saw both
+        self.assertEqual(raw["metrics"]["buy"]["before"], 1)  # d bought before its exposure
+        self.assertEqual(raw["metrics"]["buy"]["unexposed"], 0)
 
     def test_count_aggregation(self):
         _, stats = self.stats("quarantine", "count")

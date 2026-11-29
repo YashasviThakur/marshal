@@ -66,9 +66,9 @@ class Run(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.addCleanup(os.chdir, self.cwd)  # runs first: a directory in use cannot be deleted on Windows
 
-    def cycle(self, data, mode="act", health=False):
+    def cycle(self, data, mode="act", health=False, on_breach="hold"):
         args = Namespace(env=None, mode=mode, every=0, floor=0.10, holdback=0.20, max_step=0.10, seed=1,
-                         notify="http://hook", health=health)
+                         notify="http://hook", health=health, on_breach=on_breach)
         with mock.patch.object(cli, "read_stats", lambda *a, **k: data):
             cli.run(args)
         return [json.loads(l) for l in Path(".marshal/decisions.jsonl").read_text().splitlines()][-1]
@@ -106,6 +106,15 @@ class Run(unittest.TestCase):
         self.assertIn("guardrail breached by checkout_error", text)
         self.cycle(stats(), health=True)
         self.assertEqual([h[:2] for h in Stub.health], [("checkout_button", False), ("checkout_button", True)])
+
+    def test_protect_moves_traffic_off_a_harmful_winner(self):
+        rec = self.cycle(stats(errors=(20, 80)), on_breach="protect")  # treatment wins purchases but errors 4x
+        self.assertEqual(rec["decision"], "reallocated")
+        self.assertEqual(rec["guardrail"], "breached by checkout_error on treatment")
+        (path, body), = Stub.patches
+        self.assertEqual(body["multivariate_feature_state_values"],
+                         [{"multivariate_feature_option": 1, "percentage_allocation": 40}])  # down one step, not up
+        self.assertTrue(any("moving traffic off it" in m for m in self.sent))
 
     def test_health_is_opt_in(self):
         self.cycle(stats(errors=(20, 80)))

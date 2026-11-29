@@ -49,8 +49,11 @@ def snapshot(args, trait):
     extra = (sum(a.sum for a in arms.values()) - total * sum(a.mean for a in arms.values()) / len(arms)) if arms else 0
     log = Path(".marshal/decisions.jsonl")
     history = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    from .gate import EXIT, card, evidence  # the ship verdict, exactly as `marshal gate` gives it
+    e = evidence(args.env)
     return {"experiment": exp["name"], "status": exp["status"], "metric": steer.event, "served": served,
-            "arms": [{**row(v, a, arms.get(CONTROL)), "chance_best": wins.get(v)}
+            "gate": {"label": e["gate"][0], "variant": e["gate"][1], "exit": EXIT[e["gate"][0]], "lines": card(e)[1:]},
+            "arms": [{**row(v, a, arms.get(CONTROL)), "chance_best": wins.get(v), "loss": e["loss"].get(v)}
                      for v, a in sorted(arms.items(), key=lambda x: (x[0] != CONTROL, x[0]))],
             "guardrails": [{"metric": g.event, "breaches": guardrail_breaches([g], stats),
                             "rates": {v: a.mean for v, a in stats[g.id].items()}} for g in metrics[1:]],

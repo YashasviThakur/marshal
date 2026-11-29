@@ -182,6 +182,8 @@ def alert(record, prev):
     result becomes real, a guardrail trips, assignment breaks or events stop: the key lets Marshal say each once."""
     if record["decision"].startswith("hold:"):
         return record["decision"].split(" (")[0], record["decision"]
+    if record.get("guardrail"):
+        return "guardrail", f"guardrail {record['guardrail']}: moving traffic off it"
     called = {v: x for v, x in (record.get("verdicts") or {}).items() if x[0] != "undecided"}
     if called:
         v, (state, lift, low, high) = next(iter(sorted(called.items())))
@@ -240,9 +242,15 @@ def run(args):
             _, when, srm = sample_ratio(s, exp, table, start)
             if srm is not None and srm < 0.001:  # users are not arriving in the split being served: the data is suspect
                 record["decision"] = f"hold: sample ratio mismatch (p = {srm:.4f}, identities first seen since {when})"
-            elif breaches:  # a guardrail metric is credibly worse for a variant: stop moving traffic toward it
+            elif breaches and args.on_breach == "hold":  # a guardrail is credibly worse for a variant: stop moving traffic
                 record["decision"] = "hold: guardrail breached by " + ", ".join(breaches)
             else:
+                if breaches:  # protect: move traffic off every variant that is credibly worse on a guardrail
+                    record["guardrail"] = "breached by " + ", ".join(breaches)
+                    bad = {b.rsplit(" on ", 1)[1] for b in breaches}
+                    good = [v for v in wins if v not in bad]
+                    total = sum(wins[v] for v in good)
+                    wins = {v: (wins[v] / total if total else 1 / len(good)) if v in good else 0.0 for v in wins}
                 proposed = allocate(wins, current, floor=args.floor, holdback=args.holdback, max_step=args.max_step)
                 record["proposed"] = proposed
                 record["decision"] = "reallocate" if percentages(proposed) != percentages(current) else "hold"
@@ -266,11 +274,14 @@ def run(args):
             f.write(json.dumps(record) + chr(10))
         if message and message[0] != prev.get("alert") and (args.notify or s.get("MARSHAL_NOTIFY_URL")):
             notify(args.notify or s["MARSHAL_NOTIFY_URL"], f"Marshal, experiment \"{exp['name']}\": {message[1]}")
-        held, was_held = record["decision"].startswith("hold:"), prev.get("decision", "").startswith("hold:")
+        held = record["decision"].startswith("hold:") or bool(record.get("guardrail"))
+        was_held = prev.get("decision", "").startswith("hold:") or bool(prev.get("guardrail"))
         if args.health and ((held and record["alert"] != prev.get("alert")) or (was_held and not held)):
             try:  # Unhealthy in Flagsmith while traffic is held (with the reason), Healthy again afterwards
+                reason = (record["decision"] if record["decision"].startswith("hold:")
+                          else f"guardrail {record.get('guardrail')}: moving traffic off it")
                 api.mark_health(env_key, exp["feature"]["name"], not held,
-                                record["decision"] if held else "Marshal is steering traffic again")
+                                reason if held else "Marshal is steering traffic again")
             except Exception as e:
                 print(f"feature health failed: {e}", file=sys.stderr)
         if not args.every:
@@ -310,6 +321,19 @@ def main():
                     "reason (Feature Health, via a Webhook provider created in the project), Healthy again afterwards")
     rn.add_argument("--notify", help="URL to POST a message to (Slack, Discord, Mattermost) when a variant is called, "
                     "traffic is held, assignment breaks or events stop; or set MARSHAL_NOTIFY_URL")
+    rn.add_argument("--on-breach", choices=["hold", "protect"], default="hold",
+                    help="when a guardrail is credibly worse for a variant: hold the split, or protect users by moving "
+                    "traffic off that variant toward the floor (pausing in Flagsmith would not: a paused experiment "
+                    "keeps serving)")
+    for name, text in (("gate", "one verdict with an exit code for CI: SHIP 0, HOLD 10, DON'T SHIP 20, INSUFFICIENT DATA 30"),
+                       ("doctor", "the wiring mistakes that make an experiment's numbers meaningless"),
+                       ("ship", "complete the experiment in Flagsmith with the gate's decision (dry run until --yes)")):
+        g = sub.add_parser(name, help=text)
+        g.add_argument("--env", default="sandbox/.env")
+        if name == "ship":
+            g.add_argument("--yes", action="store_true", help="send it; without this only the request is printed")
+            g.add_argument("--variant", help="ship this variant (or control) whatever the gate says: a person's call")
+            g.add_argument("--notify", help="URL to POST a message to when it ships; or set MARSHAL_NOTIFY_URL")
     bn = sub.add_parser("bench", help="simulated experiments: Marshal vs a fixed 50/50 split (no Flagsmith needed)")
     bn.add_argument("--runs", type=int, default=300)
     bn.add_argument("--rounds", type=int, default=8)
@@ -327,6 +351,9 @@ def main():
     if args.cmd == "snapshot":
         from .dashboard import record
         return record(args)
+    if args.cmd in ("gate", "doctor", "ship"):
+        from . import gate
+        return getattr(gate, args.cmd)(args)
     {"status": status, "run": run, "segments": segments}[args.cmd](args)
 
 

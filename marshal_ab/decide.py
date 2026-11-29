@@ -48,16 +48,52 @@ def win_probabilities(arms: dict[str, VariantStats], *, occurrence: bool, lower_
     """P(variant is the best), by sampling each variant's posterior mean (Beta for conversions, normal else)."""
     rng = rng or random.Random()
     sign = -1 if lower_is_better else 1
-
-    def draw(a: VariantStats) -> float:
-        if occurrence:
-            return rng.betavariate(1 + a.sum, 1 + a.n - a.sum)
-        return rng.gauss(a.mean, math.sqrt(a.variance / a.n))
-
     wins = dict.fromkeys(arms, 0)
     for _ in range(draws):
-        wins[max(arms, key=lambda v: sign * draw(arms[v]))] += 1
+        wins[max(arms, key=lambda v: sign * _draw(arms[v], occurrence, rng))] += 1
     return {v: c / draws for v, c in wins.items()}
+
+
+def _draw(a: VariantStats, occurrence: bool, rng: random.Random) -> float:
+    if occurrence:
+        return rng.betavariate(1 + a.sum, 1 + a.n - a.sum)
+    return rng.gauss(a.mean, math.sqrt(a.variance / a.n))
+
+
+def expected_loss(arms: dict[str, VariantStats], *, occurrence: bool, lower_is_better: bool = False,
+                  draws: int = 20000, rng: random.Random | None = None) -> dict[str, float]:
+    """What shipping each variant costs on average if it is not the best: E[best mean - its mean], in the metric's own
+    units (conversion-rate points for a conversion metric). Small when either the evidence or the stakes are small."""
+    rng = rng or random.Random()
+    sign = -1 if lower_is_better else 1
+    loss = dict.fromkeys(arms, 0.0)
+    for _ in range(draws):
+        x = {v: sign * _draw(a, occurrence, rng) for v, a in arms.items()}
+        top = max(x.values())
+        for v in arms:
+            loss[v] += top - x[v]
+    return {v: s / draws for v, s in loss.items()}
+
+
+def identities_to_decide(control: VariantStats, treatment: VariantStats, alpha: float = 0.05,
+                         limit: float = 64.0) -> int | None:
+    """More identities (both arms together, in today's proportions) before the confidence sequence calls the result,
+    if the rates measured so far hold. 0 when it is already called; None when not within `limit` times today's sample
+    (no effect, or one too small for this traffic to ever show)."""
+    def called(k: float) -> bool:
+        v = confidence_sequence(*(VariantStats(a.n * k, a.sum * k, a.sum_squares * k) for a in (control, treatment)),
+                                alpha)
+        return v is not None and v.state != "undecided"
+
+    if called(1):
+        return 0
+    if not called(limit):
+        return None
+    lo, hi = 1.0, limit
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if called(mid) else (mid, hi)
+    return math.ceil((hi - 1) * (control.n + treatment.n))
 
 
 def allocate(wins: dict[str, float], current: dict[str, float], *, floor: float = 0.10, holdback: float = 0.20,

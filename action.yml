@@ -1,0 +1,32 @@
+name: Marshal experiment gate
+description: >-
+  Block a pull request or deploy unless the Flagsmith experiment's evidence backs it. Runs `marshal gate`
+  (SHIP 0, HOLD 10, DON'T SHIP 20, INSUFFICIENT DATA 30) and writes the verdict card to the job summary.
+inputs:
+  fail-on:
+    description: "dont-ship (default): fail only on DON'T SHIP. hold: also fail on HOLD and INSUFFICIENT DATA."
+    default: dont-ship
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install -q -r "$GITHUB_ACTION_PATH/requirements.txt"
+    - shell: bash
+      env:
+        FAIL_ON: ${{ inputs.fail-on }}
+      # Settings come from the job's environment: FLAGSMITH_API_URL, FLAGSMITH_API_KEY, EXPERIMENT_ENV_KEY,
+      # EXPERIMENT_ID, MARSHAL_WAREHOUSE_DSN (use secrets).
+      run: |
+        set +e
+        PYTHONPATH="$GITHUB_ACTION_PATH" python -m marshal_ab gate --env /dev/null > gate.txt 2>&1
+        code=$?
+        cat gate.txt
+        { echo '```'; cat gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        case "$code" in
+          0) exit 0 ;;
+          10|30) [ "$FAIL_ON" = hold ] && exit 1 || exit 0 ;;
+          *) exit 1 ;;
+        esac

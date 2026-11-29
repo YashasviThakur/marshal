@@ -33,6 +33,7 @@ svg{width:100%;height:auto;display:block}.axis{stroke:var(--line)}.zero{stroke:v
 <header><div><h1 id="title">Marshal</h1><div class="sub" id="sub">loading…</div></div><span class="chip"><i></i><span id="chip">live</span></span></header>
 <p class="err" id="err"></p>
 <div class="kpis" id="kpis"></div>
+<div class="card" id="gatecard" hidden><h2>Ship decision <span class="s" style="text-transform:none;letter-spacing:0">(marshal gate: the same verdict CI gets as an exit code)</span></h2><div id="gate"></div></div>
 <div class="card"><h2>Where the traffic is going</h2><p class="hint">Each decision moves users toward the variant more likely to be best. A holdback keeps the comparison clean.</p>
 <div class="bar" id="bar"></div><div id="share"></div><div class="legend" id="legend"></div></div>
 <div class="card"><h2>Lift, with an interval you can watch live</h2><p class="hint">The band is always valid: looking at it every minute does not inflate false winners. The fixed-sample interval in the table does.</p><div id="liftchart"></div></div>
@@ -89,7 +90,9 @@ async function load(){
   $('bar').innerHTML=keys.map(k=>`<div style="width:${d.served[k]*100}%;background:${col(k)}">${d.served[k]>.1?k+' '+Math.round(d.served[k]*100)+'%':''}</div>`).join('');
   $('share').innerHTML=shareChart(d.history,keys);$('legend').innerHTML=keys.map(k=>`<span style="color:${col(k)}">● ${k}</span>`).join('')+'<span>share of traffic at each decision</span>';
   $('liftchart').innerHTML=liftChart(d.history);
-  $('arms').innerHTML='<tr><th>variant<th>users<th>rate<th>lift<th>fixed 95%<th>always-valid<th>best<th></tr>'+d.arms.map(a=>`<tr><td>${a.variant}<td>${a.n.toLocaleString()}<td>${pct(a.mean,2)}<td>${sg(a.lift)}<td>${a.naive_low==null?'–':sg(a.naive_low,0)+' / '+sg(a.naive_high,0)}<td>${a.low==null?'–':sg(a.low,0)+' / '+sg(a.high,0)}<td>${pct(a.chance_best,0)}<td>${pill(a.verdict)}</tr>`).join('');
+  $('arms').innerHTML='<tr><th>variant<th>users<th>rate<th>lift<th>fixed 95%<th>always-valid<th>best<th>loss if shipped<th></tr>'+d.arms.map(a=>`<tr><td>${a.variant}<td>${a.n.toLocaleString()}<td>${pct(a.mean,2)}<td>${sg(a.lift)}<td>${a.naive_low==null?'–':sg(a.naive_low,0)+' / '+sg(a.naive_high,0)}<td>${a.low==null?'–':sg(a.low,0)+' / '+sg(a.high,0)}<td>${pct(a.chance_best,0)}<td>${a.loss==null?'–':(a.loss*100).toFixed(2)+' pts'}<td>${pill(a.verdict)}</tr>`).join('');
+  $('gatecard').hidden=!d.gate;if(d.gate){const tone={SHIP:'winner',"DON'T SHIP":'loser'}[d.gate.label]||'undecided';
+   $('gate').innerHTML=`<p style="margin:4px 0 8px"><span class="pill ${tone}" style="font-size:15px">${d.gate.label}${d.gate.variant?' '+d.gate.variant:''}</span> <span class="s">exit ${d.gate.exit}</span></p>`+d.gate.lines.map(([l,t])=>`<div class="s"><span class="${l==='fail'?'bad':l==='ok'?'ok':''}">${l}</span> ${t}</div>`).join('')}
   segView(d);
   $('guards').innerHTML=d.guardrails.length?d.guardrails.map(g=>`<p>${g.metric} (${Object.entries(g.rates).map(([v,r])=>v+' '+(r*100).toFixed(2)+'%').join(', ')}): ${g.breaches.length?'<span class="bad">breached by '+g.breaches.join(', ')+'</span>':'<span class="ok">within bounds</span>'}</p>`).join(''):'<p class="hint">This experiment has one metric. Add more in Flagsmith and they become guardrails that halt reallocation if a variant is credibly worse.</p>';
   $('log').innerHTML='<tr><th>time<th>served<th>decision</tr>'+d.history.slice(-7).reverse().map(p=>`<tr><td>${p.at.slice(11,16)}<td>${Object.entries(p.served).map(([k,v])=>k+' '+Math.round(v*100)+'%').join(' / ')}<td>${p.decision}</tr>`).join('');

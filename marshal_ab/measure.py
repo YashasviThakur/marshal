@@ -94,11 +94,18 @@ def params(env_key: str, feature: str, start: datetime, end: datetime, metrics: 
     return p
 
 
+def _no_nested_loops(cur):
+    """A new environment has no planner statistics yet, so Postgres expects one row per identity and picks a nested
+    loop: 73 s on 9,000 identities in a 222k-row table, against about a second with a hash join. Transaction-local."""
+    cur.execute("SET LOCAL enable_nestloop = off")
+
+
 def read_stats(conn, env_key: str, feature: str, start: datetime, end: datetime, metrics: list[Metric],
                table: str = FLAGSMITH_DATABASE_TABLE, attribution: str = "first", trait: str | None = None):
     """-> ({variant: n}, {metric id: {variant: VariantStats}}), or with `trait` the same keyed by (variant, segment)
     after an outer {segment: ...} level: ({segment: {variant: n}}, {metric id: {segment: {variant: VariantStats}}})."""
     with conn.cursor() as cur:
+        _no_nested_loops(cur)
         cur.execute(results_sql(metrics, table, attribution, trait), params(env_key, feature, start, end, metrics, trait))
         rows = cur.fetchall()
     if trait:
@@ -114,12 +121,40 @@ def read_stats(conn, env_key: str, feature: str, start: datetime, end: datetime,
     return counts, stats
 
 
+def wiring_counts(conn, env_key: str, feature: str, start: datetime, end: datetime, metric_events: list[str],
+                  table: str = FLAGSMITH_DATABASE_TABLE) -> dict:
+    """Raw counts for `marshal doctor`: the values exposures were recorded with, identities seen on more than one
+    variant, every other event name sent, and per metric event how many came from identities never exposed to the
+    flag or before their first exposure."""
+    p = {"env": env_key, "exp": EXPOSURE, "feature": feature, "start": start, "end": end, "metrics": list(metric_events)}
+    window = "environment_key = %(env)s AND timestamp >= %(start)s AND timestamp < %(end)s"
+    exposed = f"""SELECT identifier, min(timestamp) AS t, count(DISTINCT coalesce(value, '')) AS k FROM {table}
+        WHERE {window} AND event = %(exp)s AND feature_name = %(feature)s GROUP BY identifier"""
+    with conn.cursor() as cur:
+        _no_nested_loops(cur)
+        cur.execute(f"""SELECT coalesce(value, ''), count(DISTINCT identifier) FROM {table}
+            WHERE {window} AND event = %(exp)s AND feature_name = %(feature)s GROUP BY 1""", p)
+        values = {r[0]: int(r[1]) for r in cur.fetchall()}
+        cur.execute(f"SELECT count(*), count(*) FILTER (WHERE k > 1), max(t) FROM ({exposed}) AS e", p)
+        identities, multi, last = cur.fetchone()
+        cur.execute(f"SELECT event, count(*) FROM {table} WHERE {window} AND event <> %(exp)s GROUP BY event", p)
+        events = {r[0]: int(r[1]) for r in cur.fetchall()}
+        cur.execute(f"""SELECT m.event, count(*) FILTER (WHERE e.identifier IS NULL), count(*) FILTER (WHERE m.timestamp < e.t)
+            FROM {table} AS m LEFT JOIN ({exposed}) AS e ON e.identifier = m.identifier
+            WHERE m.environment_key = %(env)s AND m.timestamp >= %(start)s AND m.timestamp < %(end)s
+                AND m.event = ANY(%(metrics)s) GROUP BY m.event""", p)
+        per_metric = {r[0]: {"unexposed": int(r[1]), "before": int(r[2])} for r in cur.fetchall()}
+    return {"values": values, "identities": int(identities), "multi": int(multi), "last_exposure": last,
+            "events": events, "metrics": per_metric}
+
+
 def counts_since(conn, env_key: str, feature: str, since: datetime, end: datetime,
                  table: str = FLAGSMITH_DATABASE_TABLE) -> dict[str, int]:
     """Identities whose FIRST exposure ever came at or after `since`, by the variant they first saw.
     This is the population a sample-ratio check against the split served since `since` should use: identities
     exposed before a reallocation keep the bucket they were given under the old split."""
     with conn.cursor() as cur:
+        _no_nested_loops(cur)
         cur.execute(f"""SELECT v, count(*) FROM (
             SELECT (array_agg(coalesce(value, '') ORDER BY timestamp, id))[1] AS v, min(timestamp) AS t
             FROM {table}

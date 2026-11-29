@@ -1,0 +1,28 @@
+name: e2e
+# The one-command demo on a machine that has never seen it: self-hosted Flagsmith with Experimentation, a running
+# experiment, simulated shoppers through Flagsmith's SDK, Marshal acting after every round, and marshal gate's verdict.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: sh sandbox/quickstart.sh, on a clean machine
+        run: sh sandbox/quickstart.sh 2 800
+      - name: Marshal measured and decided after every round, and the gate gave a verdict
+        run: |
+          set +e
+          rounds=$(wc -l < .marshal/decisions.jsonl)
+          echo "decisions logged: $rounds"
+          [ "$rounds" -ge 2 ] || exit 1
+          .venv/bin/python -m marshal_ab gate
+          code=$?
+          echo "marshal gate exit code: $code"
+          case $code in 0|10|20|30) exit 0 ;; *) exit 1 ;; esac
+      - if: failure()
+        run: docker compose -f sandbox/compose.yml logs --tail 80

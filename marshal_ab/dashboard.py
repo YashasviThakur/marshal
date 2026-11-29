@@ -77,8 +77,22 @@ def record(args):
     print(f"recorded {len(args.traits)} trait views -> {args.out} (+ index.html for static hosting)")
 
 
+def _recording(file):
+    """A file saved by `snapshot`, or its published copy (e.g. https://yashasvithakur.github.io/marshal/replay.json)."""
+    if str(file).startswith(("http://", "https://")):
+        if file not in _recording.cache:  # a published recording does not change: fetch it once
+            import urllib.request
+            with urllib.request.urlopen(file, timeout=30) as r:
+                _recording.cache[file] = json.loads(r.read())
+        return _recording.cache[file]
+    return json.loads(Path(file).read_text())
+
+
+_recording.cache = {}
+
+
 def replayed(file, trait):
-    rec = json.loads(Path(file).read_text())
+    rec = _recording(file)
     state = rec["states"].get(trait) or next(iter(rec["states"].values()))
     return {**state, "replay": True, "recorded_at": rec["recorded_at"], "frames": rec.get("frames", [])}
 

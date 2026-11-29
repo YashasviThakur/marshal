@@ -116,6 +116,16 @@ class Run(unittest.TestCase):
                          [{"multivariate_feature_option": 1, "percentage_allocation": 40}])  # down one step, not up
         self.assertTrue(any("moving traffic off it" in m for m in self.sent))
 
+    def test_control_sends_everyone_to_control_at_once(self):
+        rec = self.cycle(stats(errors=(20, 80)), on_breach="control", health=True)
+        self.assertEqual((rec["decision"], rec["stopped"]), ("reallocated", True))
+        (path, body), = Stub.patches  # one write: the variant to 0%, past the floor and the step limit
+        self.assertEqual(body["multivariate_feature_state_values"],
+                         [{"multivariate_feature_option": 1, "percentage_allocation": 0}])
+        self.assertTrue(any("everyone is back on control" in m for m in self.sent))
+        self.assertEqual(Stub.health[0][:2], ("checkout_button", False))
+        self.assertIn("back on control", Stub.health[0][2])
+
     def test_health_is_opt_in(self):
         self.cycle(stats(errors=(20, 80)))
         self.assertEqual(Stub.health, [])

@@ -7,7 +7,7 @@
 # (ON_BREACH=protect: move traffic off the treatment instead).
 export UV_CACHE_DIR=E:/uv-cache PYTHONIOENCODING=utf-8
 ROUNDS=${1:-6}; USERS=${2:-1000}; G=""; H=""; [ "$3" = guardrail ] && G="--guardrail" && H="--health"  # --health: Flagsmith shows the feature Unhealthy while Marshal holds
-PY=.venv/Scripts/python.exe
+if [ -z "$PY" ]; then if [ -x .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi; fi  # Windows or Linux/macOS venv
 $PY sandbox/seed_experiment.py --reset $G > /dev/null && mkdir -p .marshal && rm -f .marshal/decisions.jsonl
 echo "fresh experiment, 50/50"
 [ -n "$REPLAY" ] && rm -f docs/replay.json  # REPLAY=1: record every round into docs/replay.json for the replay page

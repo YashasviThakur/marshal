@@ -5,3 +5,5 @@ __pycache__/
 .marshal/
 ref/
 .results.json
+build/
+*.egg-info/

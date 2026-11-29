@@ -146,6 +146,10 @@ def evidence(env_file) -> dict:
             "gate": gate_verdict(verdicts, enough, breaches, srm, wiring)}
 
 
+def _duration(hours: float) -> str:
+    return f"~{max(1, round(hours * 60))} min" if hours < 1 else f"~{hours:.1f} h" if hours < 48 else f"~{hours / 24:.0f} days"
+
+
 def card(e: dict) -> list[tuple[str, str]]:
     """The verdict and what backs it, as (level, text) lines."""
     label, variant, reasons = e["gate"]
@@ -160,7 +164,7 @@ def card(e: dict) -> list[tuple[str, str]]:
         if x.state == "undecided":
             line += ("; not decidable at this effect within 64x today's traffic" if more is None else
                      f"; about {more:,} more identities to call it if the rates hold"
-                     + (f" (~{more / e['rate']:.1f} h at today's rate)" if e["rate"] else ""))
+                     + (f" ({_duration(more / e['rate'])} at today's rate)" if e["rate"] else ""))
         lines.append(("info", line))
     for v, loss in sorted(e["loss"].items(), key=lambda x: x[1]):
         amount = f"{loss * 100:.3f} conversion-rate points" if rate_metric else f"{loss:.4g}"

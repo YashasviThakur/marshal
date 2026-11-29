@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marshal-ab"
+version = "0.3.0"
+description = "Self-hosted Flagsmith experiments that steer themselves"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["psycopg[binary]>=3.2"]
+
+[project.urls]
+Homepage = "https://github.com/YashasviThakur/marshal"
+Replay = "https://yashasvithakur.github.io/marshal/"
+
+[project.scripts]
+marshal = "marshal_ab.cli:main"
+
+[tool.setuptools]
+packages = ["marshal_ab"]
+
+[tool.setuptools.package-data]
+marshal_ab = ["dashboard.html"]

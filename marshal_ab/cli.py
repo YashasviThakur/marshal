@@ -194,7 +194,8 @@ def alert(record, prev):
     if record["decision"].startswith("hold:"):
         return record["decision"].split(" (")[0], record["decision"]
     if record.get("guardrail"):
-        return "guardrail", f"guardrail {record['guardrail']}: moving traffic off it"
+        return "guardrail", f"guardrail {record['guardrail']}: " + (
+            "everyone is back on control" if record.get("stopped") else "moving traffic off it")
     called = {v: x for v, x in (record.get("verdicts") or {}).items() if x[0] != "undecided"}
     if called:
         v, (state, lift, low, high) = next(iter(sorted(called.items())))
@@ -257,13 +258,17 @@ def run(args):
             elif breaches and args.on_breach == "hold":  # a guardrail is credibly worse for a variant: stop moving traffic
                 record["decision"] = "hold: guardrail breached by " + ", ".join(breaches)
             else:
-                if breaches:  # protect: move traffic off every variant that is credibly worse on a guardrail
+                if breaches:
                     record["guardrail"] = "breached by " + ", ".join(breaches)
-                    bad = {b.rsplit(" on ", 1)[1] for b in breaches}
-                    good = [v for v in wins if v not in bad]
-                    total = sum(wins[v] for v in good)
-                    wins = {v: (wins[v] / total if total else 1 / len(good)) if v in good else 0.0 for v in wins}
-                proposed = allocate(wins, current, floor=args.floor, holdback=args.holdback, max_step=args.max_step)
+                if breaches and args.on_breach == "control":  # stop at once: everyone on control until a person decides
+                    proposed = {v: 1.0 if v == CONTROL else 0.0 for v in current}
+                else:
+                    if breaches:  # protect: move traffic off every variant that is credibly worse on a guardrail
+                        bad = {b.rsplit(" on ", 1)[1] for b in breaches}
+                        good = [v for v in wins if v not in bad]
+                        total = sum(wins[v] for v in good)
+                        wins = {v: (wins[v] / total if total else 1 / len(good)) if v in good else 0.0 for v in wins}
+                    proposed = allocate(wins, current, floor=args.floor, holdback=args.holdback, max_step=args.max_step)
                 record["proposed"] = proposed
                 record["decision"] = "reallocate" if percentages(proposed) != percentages(current) else "hold"
                 if record["decision"] == "reallocate" and args.mode == "act":
@@ -275,6 +280,8 @@ def run(args):
                     api.patch(f"/environments/{env_key}/experiments/{exp_id}/rollout/", body)
                     record["applied_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
                     record["decision"] = "reallocated"
+        if record.get("guardrail") and args.on_breach == "control":
+            record["stopped"] = True  # every variant at 0%: the bad one cannot reach anyone new
         log = Path(".marshal/decisions.jsonl")
         lines = log.read_text().splitlines() if log.exists() else []
         prev = json.loads(lines[-1]) if lines else {}
@@ -291,7 +298,8 @@ def run(args):
         if args.health and ((held and record["alert"] != prev.get("alert")) or (was_held and not held)):
             try:  # Unhealthy in Flagsmith while traffic is held (with the reason), Healthy again afterwards
                 reason = (record["decision"] if record["decision"].startswith("hold:")
-                          else f"guardrail {record.get('guardrail')}: moving traffic off it")
+                          else f"guardrail {record.get('guardrail')}: "
+                          + ("everyone is back on control" if record.get("stopped") else "moving traffic off it"))
                 api.mark_health(env_key, exp["feature"]["name"], not held,
                                 reason if held else "Marshal is steering traffic again")
             except Exception as e:
@@ -316,7 +324,7 @@ def main():
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--trait", default="device", help="trait the segment table starts on")
     sv.add_argument("--host", default="127.0.0.1", help="0.0.0.0 inside a container")
-    sv.add_argument("--replay", help="serve a file saved by `snapshot` instead of reading Flagsmith (no setup needed)")
+    sv.add_argument("--replay", help="serve a file saved by `snapshot`, or its URL, instead of reading Flagsmith (no setup needed)")
     sp = sub.add_parser("snapshot", help="save the dashboard's current state to a file for `serve --replay`")
     sp.add_argument("--env", default="sandbox/.env")
     sp.add_argument("--out", default="docs/replay.json")
@@ -335,10 +343,10 @@ def main():
                     "reason (Feature Health, via a Webhook provider created in the project), Healthy again afterwards")
     rn.add_argument("--notify", help="URL to POST a message to (Slack, Discord, Mattermost) when a variant is called, "
                     "traffic is held, assignment breaks or events stop; or set MARSHAL_NOTIFY_URL")
-    rn.add_argument("--on-breach", choices=["hold", "protect"], default="hold",
-                    help="when a guardrail is credibly worse for a variant: hold the split, or protect users by moving "
-                    "traffic off that variant toward the floor (pausing in Flagsmith would not: a paused experiment "
-                    "keeps serving)")
+    rn.add_argument("--on-breach", choices=["hold", "protect", "control"], default="hold",
+                    help="when a guardrail is credibly worse for a variant: hold the split; protect users by moving "
+                    "traffic off that variant toward the floor, a step per cycle; or send everyone to control at once "
+                    "(pausing in Flagsmith would not help: a paused experiment keeps serving its split)")
     for name, text in (("gate", "one verdict with an exit code for CI: SHIP 0, HOLD 10, DON'T SHIP 20, INSUFFICIENT DATA 30"),
                        ("doctor", "the wiring mistakes that make an experiment's numbers meaningless"),
                        ("ship", "complete the experiment in Flagsmith with the gate's decision (dry run until --yes)")):

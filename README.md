@@ -22,12 +22,28 @@ is SHIP.*
 
 ## Try it in one minute, nothing to install
 
-Python 3.12, standard library only:
+With [uv](https://docs.astral.sh/uv/), no clone:
 
 ```
-python -m marshal_ab serve --replay docs/replay.json    # the dashboard on a recorded real run, http://localhost:8765 (▶ plays it round by round)
-python -m marshal_ab bench --runs 100                    # simulated experiments: Marshal vs a fixed split read two ways (about a minute)
+uvx --from git+https://github.com/YashasviThakur/marshal marshal serve --replay https://yashasvithakur.github.io/marshal/replay.json
+uvx --from git+https://github.com/YashasviThakur/marshal marshal plan --baseline 0.042 --per-day 2500
+uvx --from git+https://github.com/YashasviThakur/marshal marshal bench --runs 100
 ```
+
+The first opens the dashboard on a recorded real run at http://localhost:8765 (▶ plays it round by round), the second
+says whether an experiment would be called at that traffic and when, the third runs the simulated benchmark (about a
+minute). In a clone, `python -m marshal_ab ...` does the same with Python 3.12 and the standard library only.
+
+## See it run on your machine: one command
+
+```
+sh sandbox/quickstart.sh
+```
+
+Needs Docker and uv. It starts self-hosted Flagsmith 2.295.2 with Experimentation (http://localhost:8100), creates the
+admin and a running 50/50 experiment, opens Marshal's dashboard (http://localhost:8765), sends six rounds of simulated
+shoppers through Flagsmith's real SDK with Marshal moving the split after each, and ends with `marshal gate`'s verdict.
+Safe to run again.
 
 The replay needs no Marshal and no Flagsmith: any static host can serve `docs/` (`python -m http.server --directory docs`),
 and `docs/index.html` falls back to `replay.json`.
@@ -41,6 +57,9 @@ that is running.
 **0. Will it finish?** `python -m marshal_ab plan --baseline 0.042 --per-day 2500` simulates the experiment a day at a
 time and prints, for each lift, how often it is called within 28 days and on which day, on a fixed split and with
 Marshal (Flagsmith has no sample-size or duration tool). On a running experiment it reads both numbers itself.
+
+**Install:** `uv tool install git+https://github.com/YashasviThakur/marshal` (or `pipx install ...`) gives you a
+`marshal` command; `python -m marshal_ab` works the same in a clone.
 
 **1. Settings.** Environment variables, or a `KEY=value` file passed with `--env`:
 
@@ -65,7 +84,9 @@ docker compose -f docker-compose.yml -f compose.marshal.yml up -d marshal marsha
 `python -m marshal_ab serve` and `python -m marshal_ab run`.
 
 **3. Let it move traffic** when the observe log looks right: `MARSHAL_MODE=act` (or `run --mode act --every 15`). Every
-variant keeps at least 10%, a 20% holdback stays evenly split, and no share moves more than 10 points per cycle.
+variant keeps at least 10%, a 20% holdback stays evenly split, and no share moves more than 10 points per cycle. Add
+`--on-breach control` and a variant that is credibly worse on a guardrail metric is cut to 0% in one write, everyone
+is back on control, and Flagsmith shows the feature Unhealthy (`--health`).
 
 **4. Gate your deploy on the evidence** with the GitHub Action ([action.yml](action.yml)):
 
@@ -127,8 +148,8 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 |---|---|
 | Self-hosted Flagsmith | Built and run on self-hosted 2.295.2 with `EXPERIMENTATION_ENABLED`, using the "Flagsmith database" warehouse, so no ClickHouse or Kafka. `sandbox/compose.yml` brings it up. |
 | Integrations and plugins | Reads the Admin API and the events table; writes only `PATCH .../experiments/{id}/rollout/` (and `POST .../complete/` when a person ships). Nothing in Flagsmith is forked. A read-only dashboard and a control loop (`marshal-run`) as containers in `compose.marshal.yml` beside your own Flagsmith, and a webhook message (Slack, Discord, Mattermost) when a variant is called, traffic is held, or events stop. Flagsmith 2.295.2 sends no alert for any of these. |
-| Developer tools | `plan`, `status`, `run`, `gate`, `doctor`, `ship`, `segments`, `serve`, `snapshot`, `bench` in one stdlib CLI (psycopg only for the warehouse). `gate` gives CI one verdict as an exit code, with a GitHub Action ([action.yml](action.yml)); `doctor` finds the wiring mistakes that make an experiment's numbers meaningless; `ship` completes the experiment in Flagsmith with the winner (a dry run until `--yes`). `observe` is the default mode, so nothing moves by accident, and `run` holds traffic (or, with `--on-breach protect`, moves it off the harmful variant) on a guardrail breach, and holds on a sample-ratio mismatch. CI runs the SQL against a real Postgres and the whole `run --mode act` path against a stub Flagsmith. |
-| Easy for others to reuse | [Five steps](#use-it-on-your-own-flagsmith) from your Flagsmith to a gated ship, `Dockerfile`, `requirements.txt`, environment-variable settings, MIT licence, a replay file that needs no setup, and a benchmark that needs no Flagsmith. |
+| Developer tools | `plan`, `status`, `run`, `gate`, `doctor`, `ship`, `segments`, `serve`, `snapshot`, `bench` in one stdlib CLI (psycopg only for the warehouse). `gate` gives CI one verdict as an exit code, with a GitHub Action ([action.yml](action.yml)); `doctor` finds the wiring mistakes that make an experiment's numbers meaningless; `ship` completes the experiment in Flagsmith with the winner (a dry run until `--yes`). `observe` is the default mode, so nothing moves by accident, and `run` holds traffic on a guardrail breach (or moves it off the harmful variant step by step with `--on-breach protect`, or at once with `--on-breach control`), and holds on a sample-ratio mismatch. CI runs the SQL against a real Postgres and the whole `run --mode act` path against a stub Flagsmith. |
+| Easy for others to reuse | One line with no clone (`uvx --from git+https://github.com/YashasviThakur/marshal marshal ...`), [one command](#see-it-run-on-your-machine-one-command) for the whole demo on your machine (`sh sandbox/quickstart.sh`), [five steps](#use-it-on-your-own-flagsmith) from your Flagsmith to a gated ship, `pyproject.toml`, `Dockerfile`, `requirements.txt`, environment-variable settings, MIT licence, a replay file that needs no setup, and a benchmark that needs no Flagsmith. |
 
 **The scorecard**
 
@@ -146,7 +167,7 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 | Matches Flagsmith's scorecard to the decimal | `python -m marshal_ab status` (after `sh sandbox/demo.sh`) |
 | Always-valid check: 0.2% vs 33% wrong calls under 40 looks | `python -m unittest tests.test_decide -v` |
 | More conversions, few invented winners, against Flagsmith's own interval | `python -m marshal_ab bench` |
-| The whole `run --mode act` path (one PATCH, holds, protect, alerts) | `python -m unittest tests.test_run -v` |
+| The whole `run --mode act` path (one PATCH, holds, protect, instant stop to control, alerts) | `python -m unittest tests.test_run -v` |
 | The gate's verdict order, every wiring check, the ship request | `python -m unittest tests.test_gate -v` |
 | It really moves a running experiment | `python sandbox/day0_check.py` |
 | A called verdict stays called; plan's table | `python -m unittest tests.test_bench -v` |
@@ -169,7 +190,7 @@ deferred, and its Release Pipelines have no metric-based triggers. Marshal suppl
 | **measure** | Its own SQL on the warehouse events table (`--sql` prints it), so it is not bound by the 5-minute results refresh. Attribution is by each identity's *first* exposure, because reallocation puts identities on two variants and Flagsmith quarantines those. |
 | **decide** | An always-valid confidence sequence on the relative lift (mixture sequential probability ratio test, on the log of the rate ratio so that winners and losers are judged alike). Look every minute and the error rate is still 5%. Because the interval holds at every look at once, Marshal reports the overlap of this experiment's intervals so far (kept in its decision log, per experiment): it only narrows, and a winner or loser once called stays called. The overlap excludes zero exactly when some earlier look's interval did, so the error rate is unchanged. |
 | **act** | Thompson sampling: each variant gets the probability that it is the best. Every variant keeps at least 10%, 20% of traffic stays evenly split as a holdback, and no share moves more than 10 points per cycle. |
-| **guardrails** | The experiment's other metrics are guardrails. If one is credibly worse for a variant (a test on the difference of means that stays valid at every look; in an A/A run it wrongly halted 1.0% of 400 runs), Marshal stops moving traffic and says why, or with `--on-breach protect` moves traffic off that variant toward the floor, one step per cycle. Pausing the experiment would protect nobody: in Flagsmith 2.295.2 a paused experiment keeps serving its split; the pause action only changes the status ([#9186](https://github.com/Flagsmith/flagsmith/issues/9186)). |
+| **guardrails** | The experiment's other metrics are guardrails. If one is credibly worse for a variant (a test on the difference of means that stays valid at every look; in an A/A run it wrongly halted 1.0% of 400 runs), Marshal stops moving traffic and says why, or with `--on-breach protect` moves traffic off that variant toward the floor, one step per cycle, or with `--on-breach control` cuts it to 0% at once (one PATCH, past the floor and the step limit) so that everyone is back on control until a person decides. Pausing the experiment would protect nobody: in Flagsmith 2.295.2 a paused experiment keeps serving its split; the pause action only changes the status ([#9186](https://github.com/Flagsmith/flagsmith/issues/9186)). |
 | **sample ratio** | Marshal also holds, and says why, when users stop arriving in the split being served (sample-ratio mismatch, p < 0.001 on identities first seen since the last move): steering on data from broken assignment would be worse than not steering. |
 | **plan** | `python -m marshal_ab plan` answers "will this experiment ever conclude, and when?" before it starts: for each true lift it simulates the experiment a day at a time at your traffic (`--per-day`, `--baseline`, or read from the running experiment), on a fixed 50/50 split and with Marshal, both read with the always-valid interval, and prints how often each is called within `--days` days, the median day, the conversions Marshal adds on the way, and the smallest lift each calls in 80% of runs. |
 | **gate** | `python -m marshal_ab gate` prints one verdict and exits with it, for CI: **SHIP 0** (a variant is called a winner by the always-valid interval, no guardrail credibly worse, sample ratio fine, wiring sound), **HOLD 10** (not called yet; with how many more identities would call it if the rates hold, and how many hours that is at today's traffic), **DON'T SHIP 20** (broken wiring, sample-ratio mismatch, a guardrail breach, or every variant credibly worse: keep control), **INSUFFICIENT DATA 30** (below Flagsmith's floors), 2 on errors. It also shows each variant's expected loss: what shipping it costs on average if it is not the best. The GitHub Action ([action.yml](action.yml)) runs it and writes the verdict to the job summary (see [step 4](#use-it-on-your-own-flagsmith)). The dashboard shows the same verdict. |
@@ -241,6 +262,13 @@ Other Track 3 entries I read (from their READMEs; I did not run their code). The
   and a fixed split when you need a verdict; use `act` when serving users well matters more.
 * Guardrail demo (`sh sandbox/demo.sh 6 1500 guardrail`): the simulator's treatment wins on purchases but raises `checkout_error` from 1% to 4%. Marshal holds the split at 50/50 in every round, logging `hold: guardrail breached by checkout_error on treatment`, although the chance the treatment is best is 0.99 or higher.
 * Guardrail demo with protection (`ON_BREACH=protect sh sandbox/demo.sh 6 1500 guardrail`, 9,000 identities, 2026-11-29): the treatment won on purchases (+46%, called a winner, chance best 1.0) while raising `checkout_error`. Marshal moved traffic off it, 50 -> 40 -> 30 -> 20 -> 18%, and held it at the floor; `marshal gate` said **DON'T SHIP** (exit 20) and `marshal ship` refused. Marshal's numbers still matched Flagsmith's scorecard on all 20 (two metrics), largest difference 0.0.
+* Guardrail demo with instant stop (`ON_BREACH=control sh sandbox/demo.sh 4 1500 guardrail`, 6,000 identities,
+  2026-11-29): after round 1 (1,500 identities) the treatment was ahead on purchases but credibly worse on
+  `checkout_error`. Marshal cut it to 0% in one write, about a second after the check (18:56:58 -> 18:56:59), and every
+  later round stayed 100% control. Asked afterwards through Flagsmith's SDK API, 30 of 30 brand-new identities (android,
+  desktop, ios) were served control; `marshal gate` said **DON'T SHIP** (exit 20).
+* One command (`sh sandbox/quickstart.sh 3 1000`, on a machine where the Flagsmith images were already pulled): 3m42s
+  from the command to `marshal gate`'s verdict, with the split moving 50 -> 60 -> 70 on the way.
 * `marshal ship --yes` on the 20,000-identity demo experiment: Flagsmith marked it completed with the treatment as the rollout decision, and 40 of 40 fresh identities were then served the treatment.
 * Day-0 check (`sandbox/day0_check.py`): on self-hosted 2.295.2 the variant weights of a *running* experiment can be
   changed with `PATCH rollout` (HTTP 200), and bucketing is monotone: no identity moves from treatment back to control.
@@ -347,9 +375,10 @@ marshal_ab/cli.py        the command line: plan, status, run, segments, serve, s
 marshal_ab/bench.py      the simulated benchmark and `plan`
 marshal_ab/dashboard.py  the read-only dashboard (dashboard.html is its page)
 action.yml               the GitHub Action around `marshal gate`
+pyproject.toml           the `marshal` command (uvx, uv tool install, pipx)
 compose.marshal.yml      Marshal's two containers beside your Flagsmith
 docs/                    the static replay (GitHub Pages), METHOD.md, images
-sandbox/                 self-hosted Flagsmith, bootstrap, seeded experiment, day-0 check, demo scripts
+sandbox/                 self-hosted Flagsmith, bootstrap, seeded experiment, day-0 check, demo.sh, quickstart.sh
 simulator/               traffic with known ground truth (ab, aa, srm, flat modes)
 tests/                   unit tests, the SQL against Postgres, the act path against a stub Flagsmith
 ```

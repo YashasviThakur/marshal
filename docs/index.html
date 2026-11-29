@@ -23,17 +23,19 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:5
 .bar div{display:flex;align-items:center;padding:0 12px;color:#fff;font-weight:650;white-space:nowrap;transition:width .8s cubic-bezier(.2,.8,.2,1)}
 svg{width:100%;height:auto;display:block}.axis{stroke:var(--line)}.zero{stroke:var(--mute);stroke-dasharray:4 4}
 .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:6px}
-.seg{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:10px;padding:7px 0}.seg+.seg{border-top:1px solid var(--line)}
+.seg{display:grid;grid-template-columns:90px 1fr 150px;align-items:center;gap:10px;padding:7px 0}.seg+.seg{border-top:1px solid var(--line)}
 .track{position:relative;height:22px}.track .z{position:absolute;top:0;bottom:0;width:1px;background:var(--mute);opacity:.5}
 .track .w{position:absolute;top:10px;height:3px;border-radius:2px;background:var(--mute);opacity:.45}.track .d{position:absolute;top:5px;width:12px;height:12px;border-radius:50%;margin-left:-6px}
 .callout{background:color-mix(in srgb,var(--b) 14%,transparent);border-left:3px solid var(--b);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .err{color:var(--bad)}input{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:110px;margin-left:8px}
 .ok{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.stopcard{border-color:var(--bad);border-left:4px solid var(--bad)}.stopcard b{color:var(--bad)}
 .player{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.player input[type=range]{flex:1;min-width:160px;width:auto;margin:0;padding:0;border:0;background:none;accent-color:var(--b)}
 button{font:inherit;font-weight:600;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
 </style></head><body><main>
 <header><div><h1 id="title">Marshal</h1><div class="sub" id="sub">loading…</div></div><span class="chip"><i></i><span id="chip">live</span></span></header>
 <p class="err" id="err"></p>
+<div class="card stopcard" id="stopped" hidden></div>
 <div class="card player" id="player" hidden><button id="play" type="button">&#9654; Replay the run</button><input type="range" id="round" min="0" value="0" aria-label="round of the recorded run"><span class="s" id="roundlabel"></span></div>
 <div class="kpis" id="kpis"></div>
 <div class="card" id="gatecard" hidden><h2>Ship decision <span class="s" style="text-transform:none;letter-spacing:0">(marshal gate: the same verdict CI gets as an exit code)</span></h2><div id="gate"></div></div>
@@ -70,10 +72,11 @@ function segView(d){
   const lo=Math.min(0,...d.segments.map(s=>s.low)),hi=Math.max(0,...d.segments.map(s=>s.high)),pos=v=>(v-lo)/(hi-lo||1)*100;
   const overall=(d.arms.find(a=>a.lift!=null)||{}).lift;
   const flips=overall==null?[]:d.segments.filter(s=>Math.sign(s.lift)!==Math.sign(overall)&&Math.abs(s.lift)>.02);
-  $('callout').innerHTML=flips.length?`<div class="callout"><b>The overall ${sg(overall)} hides a split.</b> ${flips.map(s=>`${s.segment} is ${sg(s.lift)}`).join(', ')} while the rest points the other way.</div>`:'';
+  const losers=d.segments.filter(s=>s.verdict==='loser').map(s=>s.segment);
+  $('callout').innerHTML=(losers.length?`<div class="callout"><b>${losers.join(', ')}: credibly worse on ${d.metric}.</b> <code>marshal ship --by ${d.trait}</code> ships the winner everywhere else and keeps ${losers.join(', ')} on control.</div>`:'')+(flips.length?`<div class="callout"><b>The overall ${sg(overall)} hides a split.</b> ${flips.map(s=>`${s.segment} is ${sg(s.lift)}`).join(', ')} while the rest points the other way.</div>`:'');
   $('segs').innerHTML=d.segments.map(s=>`<div class="seg"><div>${s.segment}<div class="s">${s.n.toLocaleString()} users</div></div>
    <div class="track"><span class="z" style="left:${pos(0)}%"></span><span class="w" style="left:${pos(s.low)}%;width:${pos(s.high)-pos(s.low)}%"></span>
-   <span class="d" style="left:${pos(s.lift)}%;background:${s.lift>=0?'var(--good)':'var(--bad)'}"></span></div><div style="text-align:right"><b>${sg(s.lift)}</b></div></div>`).join('')}
+   <span class="d" style="left:${pos(s.lift)}%;background:${s.lift>=0?'var(--good)':'var(--bad)'}"></span></div><div style="text-align:right"><b>${sg(s.lift)}</b> ${s.verdict&&s.verdict!=='undecided'?pill(s.verdict):''}</div></div>`).join('')}
 async function state(){
   const trait=$('trait').value;
   try{const r=await fetch('/api/state?trait='+encodeURIComponent(trait));if((r.headers.get('content-type')||'').includes('json'))return await r.json()}catch(e){}
@@ -82,18 +85,22 @@ async function state(){
 async function load(){
   let d;try{d=await state()}catch(e){$('err').textContent='cannot reach Marshal';return}
   if(d.error){$('err').textContent=d.error;return}$('err').textContent='';
-  if(d.replay&&d.frames&&d.frames.length)player(d);
+  if(d.replay&&d.frames&&d.frames.length&&player(d))return;
   render(d)}
 function player(d){  // a recorded run with one frame per round: show the end, let people play it back
   const f=d.frames,r=$('round'),end=f.length-1;
+  const first=!player.on,q=+new URLSearchParams(location.search).get('round');  // ?round=3 opens the run after round 3
   if(!player.on){player.on=1;$('player').hidden=false;r.max=end;
    player.stop=()=>{clearInterval(player.t);player.t=0;$('play').innerHTML='&#9654; Replay the run'};
-   const show=i=>{r.value=i;$('roundlabel').textContent=`after round ${i+1} of ${f.length}`+(i===end?' (the end of the run)':'');render({...f[i],replay:true,recorded_at:d.recorded_at})};
+   const show=player.show=i=>{r.value=i;$('roundlabel').textContent=`after round ${i+1} of ${f.length}`+(i===end?' (the end of the run)':'');render({...f[i],replay:true,recorded_at:d.recorded_at})};
    r.oninput=()=>{player.stop();show(+r.value)};
    $('play').onclick=()=>{if(player.t){player.stop();return}let i=0;show(0);$('play').innerHTML='&#10074;&#10074; Pause';player.t=setInterval(()=>{if(++i>end){player.stop();return}show(i)},1500)}}
   else player.stop();  // a new trait: back to the end of the run, which every trait view has
-  r.value=end;$('roundlabel').textContent=`after round ${f.length} of ${f.length} (the end of the run)`}
+  if(first&&q>=1){player.show(Math.min(q,f.length)-1);return true}
+  r.value=end;$('roundlabel').textContent=`after round ${f.length} of ${f.length} (the end of the run)`;return false}
 function render(d){
+  const last=d.history[d.history.length-1]||{};$('stopped').hidden=!last.stopped;  // the instant stop fired: say so first
+  if(last.stopped)$('stopped').innerHTML=`<b>Stopped: everyone is back on control.</b> Guardrail ${last.guardrail||''}. The harmful variant gets 0% of new users until a person decides what ships (<code>marshal ship</code>).`;
   const keys=Object.keys(d.served),best=[...d.arms].sort((a,b)=>(b.chance_best||0)-(a.chance_best||0))[0]||{},t=d.arms.find(a=>a.lift!=null)||{};
   $('title').textContent=d.experiment;$('sub').textContent=`steering metric: ${d.metric} · ${d.identities.toLocaleString()} users · updated ${new Date().toLocaleTimeString()}`;$('chip').textContent=d.replay?'recorded replay, not live':d.status;if(d.replay)$('sub').textContent=`steering metric: ${d.metric} · ${d.identities.toLocaleString()} users · recorded ${d.recorded_at}`;
   $('kpis').innerHTML=[

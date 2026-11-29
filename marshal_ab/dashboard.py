@@ -61,7 +61,8 @@ def snapshot(args, trait):
             "segments": [{"segment": seg or "(none)", **row(v, a, g.get(CONTROL), 0.05 / len(seg_stats))}
                          for seg, g in sorted(seg_stats.items()) for v, a in sorted(g.items()) if v != CONTROL],
             "history": [{"at": r["at"], "served": r["current"], "decision": r["decision"], "verdicts": r.get("verdicts"),
-                         "identities": r.get("identities")} for r in history[-60:]]}
+                         "identities": r.get("identities"), "guardrail": r.get("guardrail"), "stopped": r.get("stopped")}
+                        for r in history[-60:] if "current" in r]}
 
 
 def record(args):

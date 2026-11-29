@@ -216,24 +216,26 @@ Other Track 3 entries I read (from their READMEs; I did not run their code). The
   called a winner by the always-valid interval [+0.5%, +53.0%], about **41 more purchases** than a fixed 50/50 split
   (an estimate); sample ratio p = 0.854, ok. By device: desktop +58.9%, ios +7.2%, android -35.1%. `marshal gate` said
   SHIP and `marshal ship --yes` completed the experiment in Flagsmith with the treatment rolled out to everyone.
-* Replay run (`REPLAY=1 sh sandbox/demo.sh 8 2500`, 2026-11-29, recorded round by round in
+* Replay run (`REPLAY=1 sh sandbox/demo.sh 8 2500`, 2026-11-29 18:47, recorded round by round in
   [docs/replay.json](docs/replay.json), which the [live replay](https://yashasvithakur.github.io/marshal/) plays back):
-  the treatment's share went 50 -> 60 -> 70 -> 80 -> 81 -> 82% and held, because the floor and the holdback cap it
-  (control keeps 0.2/2 + 0.8 x 10% = 18%). After round 8 the lift was **+28.7%**, called a winner by the always-valid
-  interval [+3.1%, +60.6%], about **60 more conversions** than a fixed 50/50 split (an estimate). The verdict first
-  read SHIP after round 5, and HOLD again after round 7, when the interval touched zero ([-1.4%, +57.4%]): each round
-  recomputes the interval from all the data, so a verdict near the line can come and go, and the gate only says SHIP
-  while it holds.
-* Segments, same run (`marshal segments device`, each judged at alpha / 3): android **-52.7%** [-72.0%, -20.2%],
-  called a **loser**; desktop +85.2% [+30.6%, +162.7%], winner; ios +54.5%, undecided. The simulator plants a treatment
-  that loses on android and wins elsewhere. **`marshal ship --by device --yes`** then completed the experiment with the
-  treatment and kept android on control through a Flagsmith segment override; asked through Flagsmith's SDK API
-  afterwards, 20 of 20 brand-new android identities were served control, and 60 of 60 others (desktop, ios, no trait)
-  the treatment.
+  the treatment's share went 50 -> 60 -> 70 -> 79 -> 77 -> 81 -> 82% and held, because the floor and the holdback cap it
+  (control keeps 0.2/2 + 0.8 x 10% = 18%). The interval only narrows (its upper end stays at +52.9% from round 4, because
+  Marshal keeps the overlap of every look's interval), and the verdict is HOLD for seven rounds and SHIP after round 8:
+  lift **+24.8%**, always-valid [+0.6%, +52.9%], about **49 more conversions** than a fixed 50/50 split (an estimate);
+  sample ratio p = 0.061, ok. By device (each judged at alpha / 3): desktop +65.5% [+19.3%, +129.6%], winner; android
+  -40.7% [-65.5%, +1.9%], undecided; ios +19.1%, undecided.
+* Segment-aware ship, on the run before it (same script, 2026-11-29 18:11, before Marshal kept the overlap: its verdict
+  read SHIP after round 5, HOLD after round 7 when that round's interval touched zero, and SHIP after round 8, which is
+  why it now keeps the overlap): +28.7% [+3.1%, +60.6%], about 60 more conversions; android **-52.7%** [-72.0%, -20.2%],
+  called a **loser** at alpha / 3; desktop +85.2% [+30.6%, +162.7%], winner; ios +54.5%, undecided. The simulator
+  plants a treatment that loses on android and wins elsewhere. **`marshal ship --by device --yes`** then completed the
+  experiment with the treatment and kept android on control through a Flagsmith segment override; asked through
+  Flagsmith's SDK API afterwards, 20 of 20 brand-new android identities were served control, and 60 of 60 others
+  (desktop, ios, no trait) the treatment.
 * An earlier run (2026-11-28, before the interval moved to the log rate ratio): +46.0%, always-valid [+15.9%, +83.9%]
   (a fixed 95% interval gives the narrower [+24.2%, +67.7%], which is only safe to read once), about 84 more
   conversions; by device desktop +87% (winner), android -38.5% [-65%, +8%] (undecided at 20,000 identities). The size
-  of the lift varies between runs (+24% in the video run, +29% in the replay run, +46% to +51% earlier); read the
+  of the lift varies between runs (+24% in the video run, +25% and +29% in the two replay runs, +46% to +51% earlier); read the
   interval, not the point estimate.
 * The price of a bandit is power: see the benchmark below (32% of runs called at +20% in 20,000 identities). Use `observe`
   and a fixed split when you need a verdict; use `act` when serving users well matters more.

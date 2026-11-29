@@ -6,8 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .cli import configured_split, settings, ts
-from .decide import confidence_sequence, guardrail_breaches, win_probabilities
+from .cli import configured_split, past_intervals, settings, ts
+from .decide import confidence_sequence, guardrail_breaches, running, win_probabilities
 from .flagsmith import Admin
 from .measure import FLAGSMITH_DATABASE_TABLE, Metric, read_stats
 from .stats import CONTROL, VariantStats, compare_to_control
@@ -37,8 +37,8 @@ def snapshot(args, trait):
     wins = win_probabilities(arms, occurrence=steer.aggregation == "occurrence", lower_is_better=steer.lower_is_better,
                              draws=5000, rng=random.Random(1)) if arms and all(a.n > 1 for a in arms.values()) else {}
 
-    def row(variant, a, control, alpha=0.05):
-        cs = confidence_sequence(control, a, alpha) if variant != CONTROL and control else None
+    def row(variant, a, control, alpha=0.05, past=()):
+        cs = running(confidence_sequence(control, a, alpha), list(past)) if variant != CONTROL and control else None
         naive = compare_to_control(control, a) if variant != CONTROL and control else None
         return {"variant": variant, "n": a.n, "mean": a.mean, "lift": cs and cs.lift, "low": cs and cs.low,
                 "high": cs and cs.high, "verdict": cs.state if cs else None,
@@ -53,7 +53,7 @@ def snapshot(args, trait):
     e = evidence(args.env)
     return {"experiment": exp["name"], "status": exp["status"], "metric": steer.event, "served": served,
             "gate": {"label": e["gate"][0], "variant": e["gate"][1], "exit": EXIT[e["gate"][0]], "lines": card(e)[1:]},
-            "arms": [{**row(v, a, arms.get(CONTROL)), "chance_best": wins.get(v), "loss": e["loss"].get(v)}
+            "arms": [{**row(v, a, arms.get(CONTROL), past=past_intervals(exp_id, v)), "chance_best": wins.get(v), "loss": e["loss"].get(v)}
                      for v, a in sorted(arms.items(), key=lambda x: (x[0] != CONTROL, x[0]))],
             "guardrails": [{"metric": g.event, "breaches": guardrail_breaches([g], stats),
                             "rates": {v: a.mean for v, a in stats[g.id].items()}} for g in metrics[1:]],

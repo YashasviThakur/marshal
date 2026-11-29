@@ -8,7 +8,8 @@ An A/B test keeps sending half your users to the worse version until someone rem
 breaks the statistics. Marshal sits beside **self-hosted Flagsmith Experimentation**: it reads a running experiment from
 Flagsmith's own events, decides with an interval that stays valid however often you look, and moves traffic toward the
 better variant through Flagsmith's own `PATCH .../experiments/{id}/rollout/` endpoint. When the result is in, it gives
-your CI one verdict and ships the winner through Flagsmith once a person says yes. Nothing in Flagsmith is patched or
+your CI one verdict and ships the winner through Flagsmith once a person says yes. Before you start, it tells you
+whether the experiment can finish at your traffic, and when. Nothing in Flagsmith is patched or
 forked.
 
 **[▶ Demo video (3:10)](https://youtu.be/NtILvZ8aQXw)** · **[Live replay of the dashboard](https://yashasvithakur.github.io/marshal/)** (nothing to install: press ▶ to watch the run) · [For judges](#for-judges-track-03-build-on-open-source-flagsmith) · [Method](docs/METHOD.md) · MIT licence · Built for Toggle Wars, Track 03
@@ -36,6 +37,10 @@ and `docs/index.html` falls back to `replay.json`.
 **You need:** self-hosted Flagsmith (built and tested on 2.295.2) with `EXPERIMENTATION_ENABLED=true` and the
 "Flagsmith database" warehouse, so events land in Flagsmith's own Postgres (no ClickHouse or Kafka), and an experiment
 that is running.
+
+**0. Will it finish?** `python -m marshal_ab plan --baseline 0.042 --per-day 2500` simulates the experiment a day at a
+time and prints, for each lift, how often it is called within 28 days and on which day, on a fixed split and with
+Marshal (Flagsmith has no sample-size or duration tool). On a running experiment it reads both numbers itself.
 
 **1. Settings.** Environment variables, or a `KEY=value` file passed with `--env`:
 
@@ -104,7 +109,8 @@ flowchart LR
 
 1. **Measure** with its own SQL on the events table, attributing each identity to its *first* exposure (reallocation puts
    identities on two variants, and Flagsmith quarantines those).
-2. **Decide** with an always-valid confidence sequence: look every minute and the error rate is still 5%.
+2. **Decide** with an always-valid confidence sequence: look every minute and the error rate is still 5%. Marshal
+   reports the overlap of every look's interval, so a verdict once called stays called.
 3. **Act** with Thompson sampling: each variant gets traffic in proportion to the chance it is the best, inside the floor,
    holdback and step limit, through Flagsmith's own rollout endpoint.
 4. **Hold** when a guardrail metric is credibly worse or users stop arriving in the split being served, and say why.
@@ -121,7 +127,7 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 |---|---|
 | Self-hosted Flagsmith | Built and run on self-hosted 2.295.2 with `EXPERIMENTATION_ENABLED`, using the "Flagsmith database" warehouse, so no ClickHouse or Kafka. `sandbox/compose.yml` brings it up. |
 | Integrations and plugins | Reads the Admin API and the events table; writes only `PATCH .../experiments/{id}/rollout/` (and `POST .../complete/` when a person ships). Nothing in Flagsmith is forked. A read-only dashboard and a control loop (`marshal-run`) as containers in `compose.marshal.yml` beside your own Flagsmith, and a webhook message (Slack, Discord, Mattermost) when a variant is called, traffic is held, or events stop. Flagsmith 2.295.2 sends no alert for any of these. |
-| Developer tools | `status`, `run`, `gate`, `doctor`, `ship`, `segments`, `serve`, `snapshot`, `bench` in one stdlib CLI (psycopg only for the warehouse). `gate` gives CI one verdict as an exit code, with a GitHub Action ([action.yml](action.yml)); `doctor` finds the wiring mistakes that make an experiment's numbers meaningless; `ship` completes the experiment in Flagsmith with the winner (a dry run until `--yes`). `observe` is the default mode, so nothing moves by accident, and `run` holds traffic (or, with `--on-breach protect`, moves it off the harmful variant) on a guardrail breach, and holds on a sample-ratio mismatch. CI runs the SQL against a real Postgres and the whole `run --mode act` path against a stub Flagsmith. |
+| Developer tools | `plan`, `status`, `run`, `gate`, `doctor`, `ship`, `segments`, `serve`, `snapshot`, `bench` in one stdlib CLI (psycopg only for the warehouse). `gate` gives CI one verdict as an exit code, with a GitHub Action ([action.yml](action.yml)); `doctor` finds the wiring mistakes that make an experiment's numbers meaningless; `ship` completes the experiment in Flagsmith with the winner (a dry run until `--yes`). `observe` is the default mode, so nothing moves by accident, and `run` holds traffic (or, with `--on-breach protect`, moves it off the harmful variant) on a guardrail breach, and holds on a sample-ratio mismatch. CI runs the SQL against a real Postgres and the whole `run --mode act` path against a stub Flagsmith. |
 | Easy for others to reuse | [Five steps](#use-it-on-your-own-flagsmith) from your Flagsmith to a gated ship, `Dockerfile`, `requirements.txt`, environment-variable settings, MIT licence, a replay file that needs no setup, and a benchmark that needs no Flagsmith. |
 
 **The scorecard**
@@ -143,9 +149,10 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 | The whole `run --mode act` path (one PATCH, holds, protect, alerts) | `python -m unittest tests.test_run -v` |
 | The gate's verdict order, every wiring check, the ship request | `python -m unittest tests.test_gate -v` |
 | It really moves a running experiment | `python sandbox/day0_check.py` |
+| A called verdict stays called; plan's table | `python -m unittest tests.test_bench -v` |
 | Ships only where it wins: a credibly worse segment keeps control, checked through Flagsmith's SDK API | `python -m marshal_ab ship --by device` (dry run; after `sh sandbox/demo.sh 8 2500`) |
 
-**Upstream:** while building this I found that Flagsmith's docs say a running experiment's variations are locked, yet its rollout endpoint changes the split while running. I filed [Flagsmith/flagsmith#9164](https://github.com/Flagsmith/flagsmith/issues/9164), and the sample-ratio gap I hit is already tracked as #9128.
+**Upstream:** while building this I found that Flagsmith's docs say a running experiment's variations are locked, yet its rollout endpoint changes the split while running. I filed [Flagsmith/flagsmith#9164](https://github.com/Flagsmith/flagsmith/issues/9164). Pausing an experiment only changes its status and keeps serving the split (reproduced on 2.295.2: 40 new identities after pausing still got 22 control, 18 treatment), which is why Marshal's guardrail moves traffic instead of pausing: [Flagsmith/flagsmith#9186](https://github.com/Flagsmith/flagsmith/issues/9186). The sample-ratio gap I hit is already tracked as #9128.
 
 **Limits, stated first:** Marshal gives up statistical power to serve users better. At a true +20% in 20,000 identities it calls a winner at some look in 32% of runs; the same traffic on a fixed split read with the same always-valid rule, 45%; Flagsmith's own 95% interval read after every round, 80%, but that interval also calls about 20% of no-effect experiments a winner or loser, where Marshal calls 1.2%. One metric steers and the others are guardrails; shares are whole percentages. See [Honest limits](#honest-limits).
 
@@ -160,10 +167,11 @@ deferred, and its Release Pipelines have no metric-based triggers. Marshal suppl
 | | |
 |---|---|
 | **measure** | Its own SQL on the warehouse events table (`--sql` prints it), so it is not bound by the 5-minute results refresh. Attribution is by each identity's *first* exposure, because reallocation puts identities on two variants and Flagsmith quarantines those. |
-| **decide** | An always-valid confidence sequence on the relative lift (mixture sequential probability ratio test, on the log of the rate ratio so that winners and losers are judged alike). Look every minute and the error rate is still 5%. |
+| **decide** | An always-valid confidence sequence on the relative lift (mixture sequential probability ratio test, on the log of the rate ratio so that winners and losers are judged alike). Look every minute and the error rate is still 5%. Because the interval holds at every look at once, Marshal reports the overlap of this experiment's intervals so far (kept in its decision log, per experiment): it only narrows, and a winner or loser once called stays called. The overlap excludes zero exactly when some earlier look's interval did, so the error rate is unchanged. |
 | **act** | Thompson sampling: each variant gets the probability that it is the best. Every variant keeps at least 10%, 20% of traffic stays evenly split as a holdback, and no share moves more than 10 points per cycle. |
-| **guardrails** | The experiment's other metrics are guardrails. If one is credibly worse for a variant (a test on the difference of means that stays valid at every look; in an A/A run it wrongly halted 1.0% of 400 runs), Marshal stops moving traffic and says why, or with `--on-breach protect` moves traffic off that variant toward the floor, one step per cycle. Pausing the experiment would protect nobody: in Flagsmith 2.295.2 a paused experiment keeps serving its split; the pause action only changes the status. |
+| **guardrails** | The experiment's other metrics are guardrails. If one is credibly worse for a variant (a test on the difference of means that stays valid at every look; in an A/A run it wrongly halted 1.0% of 400 runs), Marshal stops moving traffic and says why, or with `--on-breach protect` moves traffic off that variant toward the floor, one step per cycle. Pausing the experiment would protect nobody: in Flagsmith 2.295.2 a paused experiment keeps serving its split; the pause action only changes the status ([#9186](https://github.com/Flagsmith/flagsmith/issues/9186)). |
 | **sample ratio** | Marshal also holds, and says why, when users stop arriving in the split being served (sample-ratio mismatch, p < 0.001 on identities first seen since the last move): steering on data from broken assignment would be worse than not steering. |
+| **plan** | `python -m marshal_ab plan` answers "will this experiment ever conclude, and when?" before it starts: for each true lift it simulates the experiment a day at a time at your traffic (`--per-day`, `--baseline`, or read from the running experiment), on a fixed 50/50 split and with Marshal, both read with the always-valid interval, and prints how often each is called within `--days` days, the median day, the conversions Marshal adds on the way, and the smallest lift each calls in 80% of runs. |
 | **gate** | `python -m marshal_ab gate` prints one verdict and exits with it, for CI: **SHIP 0** (a variant is called a winner by the always-valid interval, no guardrail credibly worse, sample ratio fine, wiring sound), **HOLD 10** (not called yet; with how many more identities would call it if the rates hold, and how many hours that is at today's traffic), **DON'T SHIP 20** (broken wiring, sample-ratio mismatch, a guardrail breach, or every variant credibly worse: keep control), **INSUFFICIENT DATA 30** (below Flagsmith's floors), 2 on errors. It also shows each variant's expected loss: what shipping it costs on average if it is not the best. The GitHub Action ([action.yml](action.yml)) runs it and writes the verdict to the job summary (see [step 4](#use-it-on-your-own-flagsmith)). The dashboard shows the same verdict. |
 | **doctor** | `python -m marshal_ab doctor` checks the wiring mistakes that leave a healthy-looking dashboard over meaningless numbers: a served variant with no exposures (flag read in one place, rendered from another), exposures recorded with a value that is no variant (a variant created without a key, a flag made multivariate late), no events for a metric, events whose names differ only by case or spacing (`Purchase ` vs `purchase`, which the metric silently drops), metric events from identities never exposed (an identifier that changes between the flag read and `track_event`), conversions before the first exposure, identities on two variants without a reallocation, and exposures that stopped. Exit 1 on a failure. |
 | **ship** | `python -m marshal_ab ship` completes the experiment through Flagsmith's own `POST .../complete/` with a rollout decision: the gate's winner, or control when every variant is credibly worse. Flagsmith then serves that variant to everyone and removes the experiment's rollout override. It is a dry run that prints the exact request until you add `--yes`; with any other verdict it refuses unless a person names the variant (`--variant`). Checked live: after `ship --yes`, 40 of 40 fresh identities were served the winner. **Ship only where it wins:** `--by TRAIT` judges each segment of that trait at alpha / k, and every segment where the winner is credibly worse than control keeps control: Marshal creates a segment (`marshal_<trait>_<value>`), a segment override on the experiment's feature with the control value, and zeroes the override's variant weights (an override on a multivariate feature copies the default's weights, so it would otherwise still pick a variant by chance). `--keep-control VALUE` adds a person's call. After `--yes` it asks Flagsmith's SDK API what a brand-new identity in each kept segment, and one outside them, is served, and prints it. |
@@ -201,7 +209,7 @@ Other Track 3 entries I read (from their READMEs; I did not run their code). The
 * The benchmark found a bug in Marshal's first interval. It was built on the lift itself, whose delta-method error grows
   with the ratio, so with no real effect it called 4.8% of 400 runs a loser and none a winner (inside the 5% bound, but
   lopsided, and real winners needed more evidence than real losers). Built on the log of the rate ratio it is symmetric,
-  and the power at a true +20% in 20,000 identities rose from 12% to 27%. The point estimate is unchanged
+  and the power at a true +20% in 20,000 identities rose from 12% to 27% (32% once a called verdict stays called). The point estimate is unchanged
   (Flagsmith's lift is the ratio minus 1).
 * Video run (2026-11-29, eight rounds of 2,500 simulated shoppers through Flagsmith's real SDK, `run --mode act` after
   each): the treatment's share went 50 -> 51 -> 61 -> 71 -> 80 -> 82% and held. After round 8 the lift was **+24.0%**,
@@ -227,7 +235,7 @@ Other Track 3 entries I read (from their READMEs; I did not run their code). The
   conversions; by device desktop +87% (winner), android -38.5% [-65%, +8%] (undecided at 20,000 identities). The size
   of the lift varies between runs (+24% in the video run, +29% in the replay run, +46% to +51% earlier); read the
   interval, not the point estimate.
-* The price of a bandit is power: see the benchmark below (27% of runs called at +20% in 20,000 identities). Use `observe`
+* The price of a bandit is power: see the benchmark below (32% of runs called at +20% in 20,000 identities). Use `observe`
   and a fixed split when you need a verdict; use `act` when serving users well matters more.
 * Guardrail demo (`sh sandbox/demo.sh 6 1500 guardrail`): the simulator's treatment wins on purchases but raises `checkout_error` from 1% to 4%. Marshal holds the split at 50/50 in every round, logging `hold: guardrail breached by checkout_error on treatment`, although the chance the treatment is best is 0.99 or higher.
 * Guardrail demo with protection (`ON_BREACH=protect sh sandbox/demo.sh 6 1500 guardrail`, 9,000 identities, 2026-11-29): the treatment won on purchases (+46%, called a winner, chance best 1.0) while raising `checkout_error`. Marshal moved traffic off it, 50 -> 40 -> 30 -> 20 -> 18%, and held it at the floor; `marshal gate` said **DON'T SHIP** (exit 20) and `marshal ship` refused. Marshal's numbers still matched Flagsmith's scorecard on all 20 (two metrics), largest difference 0.0.
@@ -248,12 +256,12 @@ The benchmark (`python -m marshal_ab bench`, no Flagsmith needed) puts three way
 | scenario | policy | conversions / experiment | called winner at the end | called winner at any look | called loser at any look | first winner call (round) |
 |---|---|---|---|---|---|---|
 | A/A (no real effect) | fixed split, Flagsmith 95% interval | 838.0 | 2.0% | 5.4% | 14.4% | 3.6 |
-| A/A (no real effect) | fixed split, always-valid interval | 838.0 | 0.2% | 0.6% | 0.6% | 5.0 |
-| A/A (no real effect) | marshal | 839.2 | 0.2% | 1.0% | 0.2% | 4.4 |
+| A/A (no real effect) | fixed split, always-valid interval | 838.0 | 0.6% | 0.6% | 0.6% | 5.0 |
+| A/A (no real effect) | marshal | 839.2 | 1.0% | 1.0% | 0.2% | 4.4 |
 | | marshal minus fixed split | +1.2 | | | | |
 | treatment +20% | fixed split, Flagsmith 95% interval | 925.3 | 76.0% | 80.4% | 0.0% | 4.1 |
-| treatment +20% | fixed split, always-valid interval | 925.3 | 38.8% | 44.8% | 0.0% | 5.1 |
-| treatment +20% | marshal | 956.4 | 27.2% | 31.6% | 0.0% | 5.4 |
+| treatment +20% | fixed split, always-valid interval | 925.3 | 44.8% | 44.8% | 0.0% | 5.1 |
+| treatment +20% | marshal | 956.4 | 31.6% | 31.6% | 0.0% | 5.4 |
 | | marshal minus fixed split | +31.1 | | | | |
 | treatment +50% | fixed split, Flagsmith 95% interval | 1051.7 | 100.0% | 100.0% | 0.0% | 1.7 |
 | treatment +50% | fixed split, always-valid interval | 1051.7 | 100.0% | 100.0% | 0.0% | 2.6 |
@@ -269,7 +277,7 @@ How to read it, without the flattering parts:
 * **No effect (A/A).** Flagsmith's interval, read after each of 8 rounds, called 5.4% of no-effect experiments a winner and 14.4% a loser: **about 20% wrong calls** (the two rates added; a run could be both). Always-valid reading made 1.2% and Marshal 1.2%. The loser side is the bigger problem because the interval's width is proportional to the estimated rate ratio, so it is narrow when a run drifts downward.
 * **Real effects.** Marshal earns more because it sends users to the better arm: **+3% conversions at a true +20% lift, +9% at +50%**. At +50% every rule calls the winner every time.
 * **A bad release (-20%).** Marshal earns **+35 conversions per experiment (+5%)** by moving users off the worse arm, and calls the loser in 44% of runs by round 8.
-* **The price is power on small effects.** At +20% in 20,000 identities Marshal calls a winner in 27% of runs at the end (32% at some look), the same traffic on a fixed split with the same always-valid rule in 39% (45%), and Flagsmith's interval in 76% (80%). Starving the weaker arm slows the evidence, and the always-valid guarantee costs power against a rule that is allowed to be wrong 20% of the time. Use `observe` with a fixed split when you need the verdict; use `act` when serving users well matters more.
+* **The price is power on small effects.** At +20% in 20,000 identities Marshal calls a winner in 32% of runs, the same traffic on a fixed split with the same always-valid rule in 45%, and Flagsmith's interval in 76% at the end (80% at some look). With the always-valid interval a called winner stays called, so "at the end" and "at any look" are the same number. Starving the weaker arm slows the evidence, and the always-valid guarantee costs power against a rule that is allowed to be wrong 20% of the time. Use `observe` with a fixed split when you need the verdict; use `act` when serving users well matters more.
 
 Look more often and the gap grows. The same benchmark with 40 looks (`python -m marshal_ab bench --runs 200 --rounds 40 --per-round 500 --lift 0.2 -0.2`):
 
@@ -282,8 +290,8 @@ Look more often and the gap grows. The same benchmark with 40 looks (`python -m 
 | A/A (no real effect) | marshal | 841.8 | 0.0% | 0.0% | 0.0% | - |
 | | marshal minus fixed split | +3.4 | | | | |
 | treatment +20% | fixed split, Flagsmith 95% interval | 922.7 | 75.5% | 85.5% | 5.5% | 16.6 |
-| treatment +20% | fixed split, always-valid interval | 922.7 | 43.0% | 52.5% | 0.0% | 24.8 |
-| treatment +20% | marshal | 960.9 | 22.0% | 31.5% | 0.0% | 27.7 |
+| treatment +20% | fixed split, always-valid interval | 922.7 | 52.5% | 52.5% | 0.0% | 24.8 |
+| treatment +20% | marshal | 960.9 | 31.5% | 31.5% | 0.0% | 27.7 |
 | | marshal minus fixed split | +38.2 | | | | |
 | treatment -20% | fixed split, Flagsmith 95% interval | 752.9 | 0.0% | 0.0% | 99.0% | - |
 | treatment -20% | fixed split, always-valid interval | 752.9 | 0.0% | 0.0% | 60.0% | - |
@@ -301,6 +309,7 @@ docker compose -f sandbox/compose.yml up -d     # Flagsmith 2.295.2 with EXPERIM
 python sandbox/bootstrap.py                      # admin, organisation, API key -> sandbox/.env
 python sandbox/seed_experiment.py                # project, flag, metric, running 50/50 experiment
 uv run simulator/sim.py --users 3000             # simulated traffic with known true conversion rates
+python -m marshal_ab plan                        # will this experiment be called, and when, at its traffic?
 python -m marshal_ab status                      # Marshal vs Flagsmith's scorecard
 python -m marshal_ab serve                       # dashboard on http://localhost:8765
 python -m marshal_ab run                         # observe: what would I do?
@@ -332,8 +341,8 @@ marshal_ab/measure.py    the warehouse SQL (quarantine = Flagsmith's rule, first
 marshal_ab/decide.py     confidence sequence, Thompson sampling, allocation with floor / holdback / step limit
 marshal_ab/gate.py       gate, doctor and ship: the verdict, expected loss, the wiring checks, the complete request
 marshal_ab/flagsmith.py  a small Admin API client (experiments, results, metrics, Feature Health)
-marshal_ab/cli.py        the command line: status, run, segments, serve, snapshot, bench, gate, doctor, ship
-marshal_ab/bench.py      the simulated benchmark
+marshal_ab/cli.py        the command line: plan, status, run, segments, serve, snapshot, bench, gate, doctor, ship
+marshal_ab/bench.py      the simulated benchmark and `plan`
 marshal_ab/dashboard.py  the read-only dashboard (dashboard.html is its page)
 action.yml               the GitHub Action around `marshal gate`
 compose.marshal.yml      Marshal's two containers beside your Flagsmith

@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from marshal_ab.decide import allocate, confidence_sequence, credibly_worse, guardrail_breaches, percentages, win_probabilities  # noqa: E402
+from marshal_ab.decide import (Verdict, allocate, confidence_sequence, credibly_worse, guardrail_breaches,  # noqa: E402
+                               percentages, running, win_probabilities)
 from marshal_ab.measure import Metric  # noqa: E402
 from marshal_ab.stats import VariantStats, compare_to_control  # noqa: E402
 
@@ -29,6 +30,33 @@ def aa_run(rng, peeks=40, batch=250, rate=0.05):
 
 
 class Decide(unittest.TestCase):
+    def test_running_interval_keeps_a_called_verdict(self):
+        called, later = Verdict(0.30, 0.02, 0.75), Verdict(0.25, -0.01, 0.57)  # the replay run's rounds 6 and 7
+        self.assertEqual(later.state, "undecided")
+        kept = running(later, [(0.02, 0.75)])
+        self.assertEqual((kept.state, kept.low, kept.high, kept.lift), ("winner", 0.02, 0.57, 0.25))
+        self.assertIs(running(later, []), later)
+        self.assertIs(running(None, [(0.1, 0.2)]), None)
+        apart = Verdict(-0.3, -0.5, -0.1)  # no overlap with an earlier winner: the model does not fit, show the latest
+        self.assertIs(running(apart, [(0.02, 0.75)]), apart)
+
+    def test_running_interval_reads_only_this_experiment(self):
+        import json, os, tempfile
+        from marshal_ab.cli import past_intervals
+        with tempfile.TemporaryDirectory() as d:
+            here = os.getcwd()
+            os.chdir(d)
+            try:
+                Path(".marshal").mkdir()
+                Path(".marshal/decisions.jsonl").write_text(chr(10).join(json.dumps(r) for r in [
+                    {"experiment": "7", "verdicts": {"treatment": ["winner", 0.3, 0.02, 0.75]}},
+                    {"experiment": "8", "verdicts": {"treatment": ["loser", -0.3, -0.5, -0.1]}},
+                    {"verdicts": {"treatment": ["undecided", 0.1, -0.2, 0.4]}}]))
+                self.assertEqual(past_intervals(7, "treatment"), [(0.02, 0.75)])
+                self.assertEqual(past_intervals("9", "treatment"), [])
+            finally:
+                os.chdir(here)
+
     def test_peeking_at_aa(self):
         rng = random.Random(7)
         runs = [aa_run(rng) for _ in range(400)]

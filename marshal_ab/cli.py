@@ -16,7 +16,7 @@ import json
 import random
 import time
 
-from .decide import allocate, confidence_sequence, guardrail_breaches, percentages, win_probabilities
+from .decide import allocate, confidence_sequence, guardrail_breaches, percentages, running, win_probabilities
 from .flagsmith import Admin
 from .measure import FLAGSMITH_DATABASE_TABLE, Metric, counts_since, read_stats, results_sql
 from .stats import CONTROL, MIN_IDENTITIES_PER_VARIANT, SRM_MIN_TOTAL_IDENTITIES, infer, srm_p_value
@@ -177,6 +177,17 @@ def segments(args):
                   + (f" {v.lift:>+8.1%} {f'[{v.low:+.1%}, {v.high:+.1%}]':>24}  {v.state}" if v else "   not enough data"))
 
 
+def past_intervals(exp_id, variant: str) -> list[tuple[float, float]]:
+    """This experiment's earlier always-valid intervals for a variant, from Marshal's decision log."""
+    log, out = Path(".marshal/decisions.jsonl"), []
+    for line in log.read_text().splitlines() if log.exists() else []:
+        r = json.loads(line)
+        x = (r.get("verdicts") or {}).get(variant)
+        if x and str(r.get("experiment")) == str(exp_id):
+            out.append((x[2], x[3]))
+    return out
+
+
 def alert(record, prev):
     """(key, text) when this cycle has something worth telling a person, else None. Flagsmith sends nothing when a
     result becomes real, a guardrail trips, assignment breaks or events stop: the key lets Marshal say each once."""
@@ -228,14 +239,15 @@ def run(args):
         arms = stats[metric.id]
         current = configured_split(exp)
         enough = all(a.n >= MIN_IDENTITIES_PER_VARIANT for a in arms.values()) and set(arms) == set(current)
-        record = {"at": datetime.now().isoformat(timespec="seconds"), "mode": args.mode, "current": current,
-                  "identities": counts}
+        record = {"at": datetime.now().isoformat(timespec="seconds"), "experiment": exp_id, "mode": args.mode,
+                  "current": current, "identities": counts}
         if not enough:
             record["decision"] = "collecting data"
         else:
             wins = win_probabilities(arms, occurrence=metric.aggregation == "occurrence",
                                      lower_is_better=metric.lower_is_better, rng=random.Random(args.seed))
-            verdicts = {v: confidence_sequence(arms[CONTROL], arms[v]) for v in arms if v != CONTROL}
+            verdicts = {v: running(confidence_sequence(arms[CONTROL], arms[v]), past_intervals(exp_id, v))
+                        for v in arms if v != CONTROL}
             record.update(chance_best=wins, verdicts={v: (x.state, round(x.lift, 4), round(x.low, 4), round(x.high, 4))
                                                       for v, x in verdicts.items() if x})
             breaches = guardrail_breaches(metrics[1:], stats)
@@ -347,10 +359,21 @@ def main():
     bn.add_argument("--base", type=float, default=0.042, help="control conversion rate")
     bn.add_argument("--lift", type=float, nargs="+", default=[0.20, 0.50, -0.20], help="true relative lifts to simulate")
     bn.add_argument("--seed", type=int, default=1)
+    pl = sub.add_parser("plan", help="before or during an experiment: how likely it is to be called, and when, at this traffic")
+    pl.add_argument("--env", default="sandbox/.env")
+    pl.add_argument("--baseline", type=float, help="control conversion rate (default: the running experiment's)")
+    pl.add_argument("--per-day", type=int, help="identities a day (default: the running experiment's traffic)")
+    pl.add_argument("--lift", type=float, nargs="+", default=[0.05, 0.10, 0.20, 0.50], help="true relative lifts to try")
+    pl.add_argument("--days", type=int, default=28)
+    pl.add_argument("--runs", type=int, default=50, help="simulated experiments per lift (about a minute at the defaults)")
+    pl.add_argument("--seed", type=int, default=1)
     args = ap.parse_args()
     if args.cmd == "bench":
         from .bench import bench
         return bench(args)
+    if args.cmd == "plan":
+        from .bench import plan
+        return plan(args)
     if args.cmd == "serve":
         from .dashboard import serve
         return serve(args)

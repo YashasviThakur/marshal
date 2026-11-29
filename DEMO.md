@@ -25,4 +25,4 @@ Honest lines to keep in (judges notice): the bandit trades inference for regret,
 longer than a fixed split would; `observe` mode is the default and moves nothing; extra conversions are an estimate at
 the rates measured so far.
 
-On the benchmark: Flagsmith's 95% interval, read after every round, calls about 20% of no-effect experiments wrong (31% over 40 looks); Marshal calls 1.2% and 0%. The price is power at small lifts (27% of runs called at +20% in 20,000 identities against 76% for Flagsmith's interval): say so.
+On the benchmark: Flagsmith's 95% interval, read after every round, calls about 20% of no-effect experiments wrong (31% over 40 looks); Marshal calls 1.2% and 0%. The price is power at small lifts (32% of runs called at +20% in 20,000 identities against 80% for Flagsmith's interval at some look): say so.

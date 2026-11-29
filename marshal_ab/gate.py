@@ -13,8 +13,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from .cli import configured_split, notify, sample_ratio, settings, ts
-from .decide import (confidence_sequence, expected_loss, guardrail_breaches, identities_to_decide,
+from .cli import configured_split, notify, past_intervals, sample_ratio, settings, ts
+from .decide import (confidence_sequence, expected_loss, guardrail_breaches, identities_to_decide, running,
                      win_probabilities)
 from .flagsmith import Admin
 from .measure import FLAGSMITH_DATABASE_TABLE, Metric, read_stats, wiring_counts
@@ -128,7 +128,8 @@ def evidence(env_file) -> dict:
     arms, occ = stats[steer.id], steer.aggregation == "occurrence"
     enough = set(arms) == set(served) and all(
         a.n >= MIN_IDENTITIES_PER_VARIANT and (not occ or a.sum >= MIN_CONVERSIONS_PER_VARIANT) for a in arms.values())
-    verdicts = {v: confidence_sequence(arms[CONTROL], a) for v, a in arms.items() if v != CONTROL} if CONTROL in arms else {}
+    verdicts = {v: running(confidence_sequence(arms[CONTROL], a), past_intervals(exp_id, v))
+                for v, a in arms.items() if v != CONTROL} if CONTROL in arms else {}
     rng = random.Random(1)
     wins = win_probabilities(arms, occurrence=occ, lower_is_better=steer.lower_is_better, draws=5000, rng=rng) if enough else {}
     loss = expected_loss(arms, occurrence=occ, lower_is_better=steer.lower_is_better, draws=5000, rng=rng) if enough else {}

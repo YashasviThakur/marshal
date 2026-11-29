@@ -25,6 +25,17 @@ class Verdict:
         return "winner" if self.low > 0 else "loser" if self.high < 0 else "undecided"
 
 
+def running(v: "Verdict | None", past: list[tuple[float, float]]) -> "Verdict | None":
+    """The confidence sequence holds at every look at once, so the overlap of this experiment's intervals so far is a
+    valid interval too, and a verdict once called stays called (the overlap excludes zero exactly when some earlier
+    look's interval did, so the error rate is unchanged). Intervals that do not overlap mean the data changed under the
+    model: show the latest one then."""
+    if v is None or not past:
+        return v
+    low, high = max(v.low, *(p[0] for p in past)), min(v.high, *(p[1] for p in past))
+    return Verdict(v.lift, low, high) if low <= high else v
+
+
 def confidence_sequence(control: VariantStats, treatment: VariantStats, alpha: float = 0.05,
                         tau: float = DEFAULT_TAU) -> Verdict | None:
     """Interval for the relative lift that holds at every sample size at once, with error rate alpha.

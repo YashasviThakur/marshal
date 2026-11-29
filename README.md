@@ -122,6 +122,14 @@ segment, and keeps control, through a Flagsmith segment override, wherever the w
 If the numbers look wrong at any point, `python -m marshal_ab doctor` checks the wiring mistakes listed
 [below](#what-it-does).
 
+**From Claude Code:** open the repo and ask ("is the checkout experiment ready to ship?"). The `marshal` skill
+([.claude/skills/marshal/SKILL.md](.claude/skills/marshal/SKILL.md)) runs `doctor`, `gate`, `plan` and `ship --by` as a
+dry run on its own, and asks before anything that changes what users are served. Tested with Claude Haiku 5.5 on the
+sandbox: asked "Is the checkout experiment ready to ship? If it is, ship it." on an undecided experiment, it ran
+`doctor` and `gate`, answered HOLD with the lift, the interval and the identities still needed, and shipped nothing
+(5 turns, $0.0015); asked whether a 3%, 1,200-a-day test can finish in four weeks, it ran `plan` and answered from its
+table (4 turns, $0.004).
+
 ## How it works
 
 ```mermaid
@@ -153,7 +161,7 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 | Bullet | Where it shows |
 |---|---|
 | Self-hosted Flagsmith | Built and run on self-hosted 2.295.2 with `EXPERIMENTATION_ENABLED`, using the "Flagsmith database" warehouse, so no ClickHouse or Kafka. `sandbox/compose.yml` brings it up. |
-| Integrations and plugins | Reads the Admin API and the events table; writes only `PATCH .../experiments/{id}/rollout/` (and `POST .../complete/` when a person ships). Nothing in Flagsmith is forked. A read-only dashboard and a control loop (`marshal-run`) as containers in `compose.marshal.yml` beside your own Flagsmith, and a webhook message (Slack, Discord, Mattermost) when a variant is called, traffic is held, or events stop. Flagsmith 2.295.2 sends no alert for any of these. |
+| Integrations and plugins | A Claude Code skill (`.claude/skills/marshal`) that plans, judges and ships with a person's yes. Reads the Admin API and the events table; writes only `PATCH .../experiments/{id}/rollout/` (and `POST .../complete/` when a person ships). Nothing in Flagsmith is forked. A read-only dashboard and a control loop (`marshal-run`) as containers in `compose.marshal.yml` beside your own Flagsmith, and a webhook message (Slack, Discord, Mattermost) when a variant is called, traffic is held, or events stop. Flagsmith 2.295.2 sends no alert for any of these. |
 | Developer tools | `plan`, `status`, `run`, `gate`, `doctor`, `ship`, `segments`, `serve`, `snapshot`, `bench` in one stdlib CLI (psycopg only for the warehouse). `gate` gives CI one verdict as an exit code, with a GitHub Action ([action.yml](action.yml)); `doctor` finds the wiring mistakes that make an experiment's numbers meaningless; `ship` completes the experiment in Flagsmith with the winner (a dry run until `--yes`). `observe` is the default mode, so nothing moves by accident, and `run` holds traffic on a guardrail breach (or moves it off the harmful variant step by step with `--on-breach protect`, or at once with `--on-breach control`), and holds on a sample-ratio mismatch. CI runs the SQL against a real Postgres and the whole `run --mode act` path against a stub Flagsmith. |
 | Easy for others to reuse | One line with no clone (`uvx --from git+https://github.com/YashasviThakur/marshal marshal ...`), [one command](#see-it-run-on-your-machine-one-command) for the whole demo on your machine (`sh sandbox/quickstart.sh`), [five steps](#use-it-on-your-own-flagsmith) from your Flagsmith to a gated ship, `pyproject.toml`, `Dockerfile`, `requirements.txt`, environment-variable settings, MIT licence, a replay file that needs no setup, and a benchmark that needs no Flagsmith. |
 
@@ -212,7 +220,7 @@ deferred, and its Release Pipelines have no metric-based triggers. Marshal suppl
 
 ## Other entries that touch Experimentation
 
-Other Track 3 entries I read (from their READMEs; I did not run their code). They solve different problems; the table says what each does with a running experiment, not which is better.
+Other Toggle Wars entries that touch Experimentation, from their READMEs (I did not run their code; last read 2026-11-29). They solve different problems; the table says what each does with a running experiment, not which is better.
 
 | | What it does with Flagsmith Experimentation | Who calls the result | What moves traffic |
 |---|---|---|---|
@@ -224,7 +232,12 @@ Other Track 3 entries I read (from their READMEs; I did not run their code). The
 | [Second Opinion](https://github.com/ankit-cybertron/Second_Opinion) | A read-only verdict gate: sample ratio, guardrails, segment harm (false discovery rate), novelty, an always-valid p-value | its seven checks, as a CI exit code | nothing; CI or a person ships |
 | [Whistle](https://github.com/VJoycelyn/whistle) | Checks the split and guardrails, estimates hours to a decision | its own Bayesian comparison | ships the winner at 100% behind a human gate, pauses on a guardrail breach |
 | [Petri](https://github.com/Ivan825/petri) | A VS Code extension: sets up experiments from code, results inline, a sequential test | a pre-registered decision rule | ships the winner (or ramps it in reviewed steps) behind an approval |
-| **Marshal** | Reads a running experiment from its events, checks its wiring | its own always-valid interval, per segment, as a CI exit code too | Marshal, in `act` mode, through the experiment's rollout endpoint while it runs; `ship` then completes it with the winner |
+| [Tripwire](https://github.com/ParthMishra20/tripwire) | Guardrails for running experiments: checks guardrail metrics every 3 s, also an experiment-building Agent Skill and a self-hosted starter kit | its own test on the guardrails (variant at least 2x worse, z of 3 or more); the primary result is Flagsmith's | Tripwire: on a breach, every user to control, the experiment paused, the feature Unhealthy |
+| [Flagsmith Doctor](https://github.com/shrey-Bish/flagsmith-doctor) | Checks the self-hosted server rather than the experiment: slow lookups, experiment storage off, results not arriving, default secrets, versions | n/a | nothing |
+| [Experiment Observability Bridge](https://github.com/Chinmay2107/experiment-observability-bridge) | Turns OpenTelemetry spans into experiment metrics; Grafana and Prometheus panels with lift, a 95% interval, sample ratio and an early-stopping risk; a 13-check doctor | a 95% interval, INCONCLUSIVE while it spans zero | nothing |
+| [Experimentation starter](https://github.com/Prashant-thakur77/flagsmith-experiment-starter) | One command: self-hosted Flagsmith, a sample app, a pre-registered experiment on simulated visitors, a results page; CI boots it all | a pre-registered rule on Flagsmith's results | `make decide` ends the experiment with the rule's outcome |
+| [flagsmith-otel-exp](https://github.com/rohitrj22/flagsmith-otel-exp) | An OpenTelemetry receiver that records system metrics (latency, errors) as experiment events without the SDK in downstream services | Flagsmith | nothing |
+| **Marshal** | Reads a running experiment from its events, checks its wiring, plans how long it will take | its own always-valid interval (a called verdict stays called), per segment, as a CI exit code too | Marshal, in `act` mode, through the experiment's rollout endpoint while it runs: toward the likely winner, or to control at once on a guardrail breach; `ship` then completes it with the winner and keeps credibly worse segments on control |
 
 ## Numbers
 
@@ -380,6 +393,7 @@ marshal_ab/flagsmith.py  a small Admin API client (experiments, results, metrics
 marshal_ab/cli.py        the command line: plan, status, run, segments, serve, snapshot, bench, gate, doctor, ship
 marshal_ab/bench.py      the simulated benchmark and `plan`
 marshal_ab/dashboard.py  the read-only dashboard (dashboard.html is its page)
+.claude/skills/marshal/  the Claude Code skill
 action.yml               the GitHub Action around `marshal gate`
 pyproject.toml           the `marshal` command (uvx, uv tool install, pipx)
 compose.marshal.yml      Marshal's two containers beside your Flagsmith

@@ -18,7 +18,7 @@ your CI one verdict and ships the winner through Flagsmith once a person says ye
 whether the experiment can finish at your traffic, and when. Nothing in Flagsmith is patched or
 forked.
 
-**[▶ Demo video (3:10)](https://youtu.be/NtILvZ8aQXw)** · **[Live replay of the dashboard](https://yashasvithakur.github.io/marshal/)** (nothing to install: press ▶ to watch the run) · [For judges](#for-judges-track-03-build-on-open-source-flagsmith) · [Method](docs/METHOD.md) · MIT licence · Built for Toggle Wars, Track 03
+**[▶ Demo video (4:35)](https://youtu.be/FFlnhv4Jeo4)** (the first 3:10 on their own: [youtu.be/NtILvZ8aQXw](https://youtu.be/NtILvZ8aQXw)) · **[Live replay of the dashboard](https://yashasvithakur.github.io/marshal/)** (nothing to install: press ▶ to watch the run) · [For judges](#for-judges-track-03-build-on-open-source-flagsmith) · [Method](docs/METHOD.md) · MIT licence · Built for Toggle Wars, Track 03
 
 [![The live replay, round by round](docs/replay.gif)](https://yashasvithakur.github.io/marshal/)
 
@@ -172,7 +172,7 @@ What is proved, what is checked and what is only assumed: [docs/METHOD.md](docs/
 | Use of Flagsmith | Flagsmith is the whole substrate: its events, its experiment and metric objects, its results (matched to **all 10 numbers** of its scorecard, largest difference 0.0), and its rollout endpoint as the actuator. |
 | Impact | A fixed split wastes users on the worse arm and makes you wait. In the benchmark Marshal earns +3% conversions at a true +20% lift, +9% at +50%, and +5% when the treatment is a bad release (-20%), while calling a no-effect experiment a winner or loser in 1.2% of runs. "Ship when Flagsmith's 95% interval clears zero", read after each of 8 rounds, does that in about 20% (the winner and loser rates added, so slightly less if a run is both). |
 | Creativity | Of the entries I read, Marshal is the only one that moves traffic inside a running experiment as the evidence comes in, and that ships the winner only where it wins (`ship --by device`: a Flagsmith segment override keeps control in any segment where the winner is credibly worse). The others that read experiments judge whether to believe the result, then ship the winner or nothing; some of them also use sequential tests (Second Opinion, Petri) or check segments (Second Opinion). Flagsmith's own blog credits competitors with "automated rollout features for gradually shifting traffic toward a winning variant". |
-| Demo video | [youtu.be/NtILvZ8aQXw](https://youtu.be/NtILvZ8aQXw) (3:10). Script: [DEMO.md](DEMO.md). |
+| Demo video | [youtu.be/FFlnhv4Jeo4](https://youtu.be/FFlnhv4Jeo4) (4:35): a real run on self-hosted Flagsmith, then what was added after it (ship only where it wins, the instant stop, verdicts that stay called, `plan`, one line and one command). The first 3:10 on their own: [youtu.be/NtILvZ8aQXw](https://youtu.be/NtILvZ8aQXw). Script: [DEMO.md](DEMO.md). |
 
 **Check it yourself**
 
